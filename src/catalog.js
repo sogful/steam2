@@ -41,7 +41,7 @@ export function searchapps(apps,query) {
     for (const key of Object.keys(apps)) {
         const app = apps[key]
         const label = app.label || ""
-        if (!q || app.depots.includes(q) || label.toLowerCase().includes(q)) {
+        if (!q || app.depots.includes(q) || (app.appid != null && String(app.appid) === q) || label.toLowerCase().includes(q)) {
             results.push({key,...app})
         }
         if (results.length >= 500) break

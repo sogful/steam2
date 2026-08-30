@@ -157,8 +157,7 @@ main {
 
 .card {transition: background 0.12s}
 .card:hover {background: #223549}
-.card.active::after {border-color: #67c1f5}
-.card.active {box-shadow: 0 0 10px rgba(103,193,245,0.35)}
+.card.active {background: #2a3f56}
 
 .cardhero {
     position: absolute;
@@ -212,6 +211,14 @@ main {
 }
 .cardmeta b {
     color: #8f98a0;
+    font-weight: 500;
+}
+
+.platform {
+    padding: 0 6px;
+    border-radius: 8px;
+    background: rgba(103,193,245,0.15);
+    color: #8fc7ea;
     font-weight: 500;
 }
 
@@ -446,7 +453,7 @@ select, button {font: inherit}
 .treefoldercount {
     flex-shrink: 0;
     width: 22px;
-    text-align: right;
+    text-align: center;
     color: #66727d;
     font-weight: 300;
     font-size: 0.9em;

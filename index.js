@@ -81,6 +81,29 @@ function splitlabel(label) {
     return {main: parts[0] || label,rest: parts.slice(1)}
 }
 
+// platform from an explicit label marker like "(Mac)" - cheap, works without
+// loading anything, but only a handful of labels carry one
+function platformfromlabel(label) {
+    if (!label) return null
+    if (/\(mac\)/i.test(label)) return "Mac"
+    if (/\(linux\)/i.test(label)) return "Linux"
+    if (/\(windows\)/i.test(label)) return "Windows"
+    return null
+}
+
+// platform(s) inferred from the actual files in a loaded manifest - accurate,
+// and free once the file list is in hand
+function platformfromfiles(files) {
+    const set = new Set()
+    for (const f of files) {
+        const p = f.path.toLowerCase()
+        if (/\.(exe|dll|ocx)$/.test(p)) set.add("Windows")
+        else if (/\.dylib$/.test(p) || /\.app\//.test(p) || /contents\/macos\//.test(p)) set.add("Mac")
+        else if (/\.so($|\.)/.test(p)) set.add("Linux")
+    }
+    return [...set]
+}
+
 /*//////////////////////////////////////////////////////////////////////*/
 
 function renderlist(query) {
@@ -127,10 +150,12 @@ function makecard(app) {
     const meta = document.createElement("div")
     meta.className = "cardmeta"
     const date = latestdate(app.depots)
+    const plat = platformfromlabel(app.label)
     meta.innerHTML =
         (app.appid != null ? `<span><b>App</b> ${app.appid}</span>` : "") +
         `<span>${app.depots.length === 1 ? "1 depot" : app.depots.length+" depots"}</span>` +
         (rest.length ? `<span>+${rest.length} title${rest.length > 1 ? "s" : ""}</span>` : "") +
+        (plat ? `<span class="platform">${plat}</span>` : "") +
         (date ? `<span>${date}</span>` : "")
     body.append(t,meta)
     card.appendChild(body)
@@ -267,13 +292,15 @@ async function loadversion(depot,version,body) {
         const roundkeys = keys[depot] ? hexkeytoroundkeys(keys[depot]) : null
         const totalsize = manifest.files.reduce((a,f) => a+f.size,0)
         const d = dates[depot]?.[version]
+        const plats = platformfromfiles(manifest.files)
 
         body.innerHTML = ""
         const row = document.createElement("div")
         row.className = "depotsummary-row"
         const summary = document.createElement("div")
         summary.className = "depotsummary"
-        summary.innerHTML = `<b>${manifest.files.length}</b> files &middot; <b>${formatbytes(totalsize)}</b>${d ? " &middot; "+d : ""}`
+        summary.innerHTML = `<b>${manifest.files.length}</b> files &middot; <b>${formatbytes(totalsize)}</b>${d ? " &middot; "+d : ""}` +
+            (plats.length ? ` &middot; ${plats.map(p => `<span class="platform">${p}</span>`).join(" ")}` : "")
         const dlall = document.createElement("button")
         dlall.className = "btn"
         dlall.textContent = "Download .zip"
