@@ -103,21 +103,22 @@ body {
 
 main {
     display: flex;
-    flex: 1;
-    min-height: 0;
+    flex: 1; min-height: 0;
 }
 
 .depotlist {
-    flex: 1;
-    min-width: 0;
+    flex: 1; min-width: 0;
     height: 100%;
-    overflow-y: auto;
-    display: grid;
+    overflow-y: auto; display: grid;
     align-content: start;
     grid-auto-rows: min-content;
     grid-template-columns: repeat(auto-fill,minmax(340px,1fr));
-    gap: 10px;
     padding: 16px;
+}
+
+.listsentinel {
+    grid-column: 1 / -1;
+    height: 1px;
 }
 
 .list-loading {
@@ -136,15 +137,16 @@ main {
 .card {
     position: relative;
     display: flex;
-    height: 72px;
+    height: 48px;
     background: #16202d;
     border: 1px solid #000000;
     border-radius: 4px;
     overflow: hidden;
     cursor: pointer;
     box-shadow: 0 1px 2px rgba(0,0,0,0.4);
+    content-visibility: auto;
+    contain-intrinsic-size: auto 48px;
 }
-
 .card::after {
     content: "";
     position: absolute; inset: 0;
@@ -187,8 +189,8 @@ main {
     z-index: 1;
     flex-direction: column;
     justify-content: center;
-    gap: 3px; min-width: 0;
-    padding: 8px 12px;
+    min-width: 0;
+    padding: 0 8px;
     flex: 1;
 }
 
