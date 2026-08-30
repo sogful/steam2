@@ -1,0 +1,71 @@
+// orchestrates a single depot extraction, mirroring extract() in main.cpp:
+// merge the checksum/fileid tables of every blob 0..version (later versions
+// overwrite earlier ones - that's how steam2 deltas work), read the manifest
+// out of the last blob, then decode individual files on demand from the
+// matching dat file's byte ranges.
+
+import { parsetlv, tlvget, parsecompressedblob, readblobkey } from "./blob.js"
+import { parsechecksumtable } from "./checksum.js"
+import { parsemanifest } from "./manifest.js"
+import { decodechunk } from "./decode.js"
+import { bloburl, daturl, fetchwhole, fetchrange } from "../fetcher.js"
+
+async function loadblobtlv(base,depot,file) {
+    const bytes = await fetchwhole(bloburl(base,depot,file))
+    return parsetlv(bytes)
+}
+
+export async function loaddepot(base,depot,chain,onprogress) {
+    const fileids = new Map()
+    let manifest = null
+
+    for (const file of chain) {
+        onprogress?.(`reading blob ${depot} v${file.version}`)
+        const tlv = await loadblobtlv(base,depot,file)
+
+        const csumbytes = tlvget(tlv,readblobkey(4))
+        if (!csumbytes) throw new Error(`blob v${file.version}: missing checksum table`)
+        const blockfileids = parsechecksumtable(csumbytes)
+        for (const [fid,info] of blockfileids) fileids.set(fid,{...info,version: file.version})
+
+        if (file.version === chain[chain.length-1].version) {
+            const manifestcompressed = tlvget(tlv,readblobkey(3))
+            if (!manifestcompressed) throw new Error(`blob v${file.version}: missing manifest`)
+            const innertlv = await parsecompressedblob(manifestcompressed)
+            const manifestbytes = tlvget(innertlv,readblobkey(0))
+            manifest = parsemanifest(manifestbytes)
+        }
+    }
+
+    return {fileids,manifest}
+}
+
+// datcache: url -> Promise<Uint8Array> whole-dat cache is wasteful for
+// multi gb dats, so we only ever range-fetch the bytes a file actually needs
+export async function extractfile(base,depot,chain,fileinfo,roundkeys) {
+    const datfile = chain.find(f => f.version === fileinfo.version)
+    if (!datfile) throw new Error(`no dat entry for version ${fileinfo.version}`)
+    const url = daturl(base,depot,datfile)
+
+    if ((fileinfo.filemode === 2 || fileinfo.filemode === 3) && !roundkeys) {
+        throw new Error("this file is encrypted and no depot key is known for this depot")
+    }
+
+    const totalcompressed = fileinfo.blocks.reduce((a,b) => a+b.compressedsize,0)
+    const raw = totalcompressed > 0 ? await fetchrange(url,fileinfo.offset,totalcompressed) : new Uint8Array(0)
+
+    const parts = []
+    let cur = 0
+    for (const block of fileinfo.blocks) {
+        if (block.compressedsize === 0) continue
+        const chunk = raw.subarray(cur,cur+block.compressedsize)
+        cur += block.compressedsize
+        parts.push(await decodechunk(chunk,fileinfo.filemode,roundkeys))
+    }
+
+    const size = parts.reduce((a,p) => a+p.length,0)
+    const out = new Uint8Array(size)
+    let off = 0
+    for (const p of parts) { out.set(p,off); off += p.length }
+    return out
+}

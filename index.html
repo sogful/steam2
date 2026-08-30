@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>steam2 archive browser</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<header class="topbar">
+    <h1>steam2 archive browser</h1>
+    <div class="topbar-controls">
+        <input class="proxy-input" type="text" placeholder="cors proxy base url, e.g. https://your-worker.workers.dev">
+        <input class="search-input" type="text" placeholder="search depot id or name...">
+    </div>
+    <div class="status-line">starting...</div>
+</header>
+
+<main>
+    <div class="depot-list"></div>
+    <aside class="detail-panel hidden"></aside>
+</main>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
