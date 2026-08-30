@@ -1,6 +1,6 @@
-import { loadcatalog, loadkeys, searchdepots, resolvablevisions, resolvechain } from "./catalog.js"
-import { loaddepot, extractfile } from "./steam2/depot.js"
-import { hexkeytoroundkeys } from "./steam2/decode.js"
+import { loadcatalog, loadkeys, searchdepots, resolvablevisions, resolvechain } from "./src/catalog.js"
+import { loaddepot, extractfile } from "./src/steam2/depot.js"
+import { hexkeytoroundkeys } from "./src/steam2/decode.js"
 
 const els = {
     search: document.querySelector(".search-input"),
@@ -22,35 +22,36 @@ function setstatus(text,iserror) {
 
 let catalog = null
 let keys = null
+let images = null
 
 async function boot() {
     setstatus("loading depot catalog...")
-    const [c,k] = await Promise.all([loadcatalog(),loadkeys()])
+    const [c,k,i] = await Promise.all([loadcatalog(),loadkeys(),loadimages()])
     catalog = c
     keys = k
+    images = i
     setstatus(`${Object.keys(catalog).length} depots indexed`)
     renderlist("")
 }
 
+function loadimages() {
+    return fetch("assets/static/steam-images.json").then(r => r.ok ? r.json() : {}).catch(() => ({}))
+}
+
+// images.json only lists depot ids a prebuilt check confirmed actually have
+// steam cdn art - trying the other ~10k blind was flooding the console with
+// ORB-blocked 404s (steam serves a text/html error page for a missing
+// asset, which chrome refuses to hand to an <img> tag cross origin)
 function capsuleurl(depot) {
+    const entry = images[depot]
+    if (!entry || !entry[0]) return null
     return `https://cdn.akamai.steamstatic.com/steam/apps/${depot}/library_600x900.jpg`
 }
 
-function heroorurls(depot) {
-    return [
-        `https://cdn.akamai.steamstatic.com/steam/apps/${depot}/library_hero.jpg`,
-        `https://cdn.akamai.steamstatic.com/steam/apps/${depot}/page_bg_raw.jpg`,
-    ]
-}
-
-function attachfallbackimg(img,urls) {
-    let i = 0
-    img.addEventListener("error",() => {
-        i += 1
-        if (i < urls.length) img.src = urls[i]
-        else img.classList.add("img-hidden")
-    })
-    img.src = urls[0]
+function herourl(depot) {
+    const entry = images[depot]
+    if (!entry || !entry[1]) return null
+    return `https://cdn.akamai.steamstatic.com/steam/apps/${depot}/${entry[1]}`
 }
 
 function renderlist(query) {
@@ -62,14 +63,18 @@ function renderlist(query) {
 
         const capsule = document.createElement("img")
         capsule.className = "depot-capsule"
-        attachfallbackimg(capsule,[capsuleurl(id)])
+        const capsulesrc = capsuleurl(id)
+        if (capsulesrc) capsule.src = capsulesrc
+        else capsule.classList.add("img-hidden")
 
         const info = document.createElement("div")
         info.className = "depot-info"
 
         const hero = document.createElement("img")
         hero.className = "depot-hero"
-        attachfallbackimg(hero,heroorurls(id))
+        const herosrc = herourl(id)
+        if (herosrc) hero.src = herosrc
+        else hero.classList.add("img-hidden")
 
         const title = document.createElement("div")
         title.className = "depot-title"

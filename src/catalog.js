@@ -7,12 +7,12 @@ let catalogpromise = null
 let keyspromise = null
 
 export function loadcatalog() {
-    if (!catalogpromise) catalogpromise = fetch("data/depot-catalog.json").then(r => r.json())
+    if (!catalogpromise) catalogpromise = fetch("assets/static/depot-catalog.json").then(r => r.json())
     return catalogpromise
 }
 
 export function loadkeys() {
-    if (!keyspromise) keyspromise = fetch("data/depot-keys.json").then(r => r.json())
+    if (!keyspromise) keyspromise = fetch("assets/static/depot-keys.json").then(r => r.json())
     return keyspromise
 }
 
