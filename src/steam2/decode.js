@@ -1,9 +1,7 @@
-// port of chunk.cpp - per block decompression / decryption
-// compression_type: 1=compressed, 2=compressed_and_encrypted, 3=encrypted
-// aes-cfb always uses a fixed all zero 16 byte iv, matching the extractor
+import {expandkey, encryptblock} from "./aes.js"
+import {inflatezlib} from "./blob.js"
 
-import { expandkey, encryptblock } from "./aes.js"
-import { inflatezlib } from "./blob.js"
+/*//////////////////////////////////////////////////////////////////////*/
 
 function cfbdecrypt(ciphertext,roundkeys,iv) {
     const plain = new Uint8Array(ciphertext.length)
@@ -34,13 +32,13 @@ export async function decodechunk(chunk,filemode,roundkeys) {
         const ciphertext = chunk.subarray(8)
         const plain = cfbdecrypt(ciphertext,roundkeys,iv)
         const out = await inflatezlib(plain)
-        if (out.length !== decompressedsize) throw new Error("decode: decompressed size mismatch")
+        if (out.length !== decompressedsize) throw new Error("Decompressed size mismatch")
         return out
     }
     if (filemode === 3) {
         return cfbdecrypt(chunk,roundkeys,iv)
     }
-    throw new Error("decode: unknown filemode "+filemode)
+    throw new Error("Unknown filemode "+filemode)
 }
 
 export function hexkeytoroundkeys(hexkey) {

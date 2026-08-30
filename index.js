@@ -1,38 +1,50 @@
-import { loadcatalog, loadkeys, loadgroupappids, loaddates, buildapps, searchapps, resolvablevisions, resolvechain } from "./src/catalog.js"
-import { loaddepot, extractfile, extractall } from "./src/steam2/depot.js"
-import { hexkeytoroundkeys } from "./src/steam2/decode.js"
-import { createzip } from "./src/zip.js"
+import {
+    loadcatalog, loadkeys, loadgroupappids, 
+    loaddates, buildapps, searchapps, 
+    resolvablevisions, resolvechain} from "./src/catalog.js"
+import {
+    loadmanifest, loadfileids, 
+    extractfile, extractall} from "./src/steam2/depot.js"
+import {hexkeytoroundkeys} from "./src/steam2/decode.js"
+import {createzip} from "./src/zip.js"
 
 const proxybaseurl = "https://steam2cors.coolsite.cv"
 function proxybase() { return proxybaseurl }
 
 const els = {
     search: document.querySelector(".search-input"),
-    list: document.querySelector(".depot-list"),
-    empty: document.querySelector(".sidebar-empty"),
-    content: document.querySelector(".sidebar-content"),
-    status: document.querySelector(".status-line"),
+    list: document.querySelector(".depotlist"),
+    empty: document.querySelector(".sidebarempty"),
+    content: document.querySelector(".sidebarcontent"),
     progress: document.querySelector(".progress"),
-    progressLabel: document.querySelector(".progress-label"),
-    progressFill: document.querySelector(".progress-fill"),
-    progressSub: document.querySelector(".progress-sub"),
-    progressCancel: document.querySelector(".progress-cancel"),
+    progressLabel: document.querySelector(".progresslabel"),
+    progressFill: document.querySelector(".progressfill"),
+    progressSub: document.querySelector(".progresssub"),
+    progressCancel: document.querySelector(".progresscancel"),
 }
 
-function setstatus(text,iserror) {
-    els.status.textContent = text
-    els.status.classList.toggle("status-error",!!iserror)
-}
-
-let catalog = null, keys = null, images = null, apps = null, dates = null
+let catalog = null, keys = null, 
+    images = null, apps = null, dates = null
 let activecard = null
 
+/*//////////////////////////////////////////////////////////////////////*/
+
+const fileidcache = new Map()
+function getfileids(depot,chain) {
+    const key = `${depot}:${chain[chain.length-1].version}`
+    if (!fileidcache.has(key)) {
+        fileidcache.set(key,loadfileids(proxybase(),depot,chain,(done,total) => {
+            if (total > 1) updateprogress(done/total,`reading version chain ${done}/${total}`)
+        }))
+    }
+    return fileidcache.get(key)
+}
+
 async function boot() {
-    setstatus("loading catalog...")
     const [c,k,g,d,i] = await Promise.all([loadcatalog(),loadkeys(),loadgroupappids(),loaddates(),loadimages()])
     catalog = c; keys = k; dates = d; images = i
     apps = buildapps(catalog,g)
-    setstatus(`${Object.keys(catalog).length} depots across ${Object.keys(apps).length} games`)
+    els.search.disabled = false
     renderlist("")
 }
 
@@ -41,8 +53,6 @@ function loadimages() {
 }
 
 /*//////////////////////////////////////////////////////////////////////*/
-// steam cdn art (keyed by resolved base appid; only present ids were verified
-// to have art at build time, so we never fire a request that 404s)
 
 function capsuleurl(appid) {
     const e = appid != null ? images[appid] : null
@@ -53,7 +63,6 @@ function herourl(appid) {
     return e && e[1] ? `https://cdn.akamai.steamstatic.com/steam/apps/${appid}/${e[1]}` : null
 }
 
-// newest publish date across a group's depots (from depot-dates.json)
 function latestdate(depots) {
     let best = null
     for (const id of depots) {
@@ -65,7 +74,6 @@ function latestdate(depots) {
 }
 
 /*//////////////////////////////////////////////////////////////////////*/
-// game list
 
 function renderlist(query) {
     const results = searchapps(apps,query)
@@ -83,7 +91,7 @@ function makecard(app) {
     const herosrc = herourl(app.appid)
     if (herosrc) {
         const hero = document.createElement("img")
-        hero.className = "card-hero"
+        hero.className = "cardhero"
         hero.loading = "lazy"
         hero.src = herosrc
         card.appendChild(hero)
@@ -92,27 +100,26 @@ function makecard(app) {
     const capsrc = capsuleurl(app.appid)
     if (capsrc) {
         const cap = document.createElement("img")
-        cap.className = "card-cap"
+        cap.className = "cardcap"
         cap.loading = "lazy"
         cap.src = capsrc
         card.appendChild(cap)
     } else {
         const fb = document.createElement("div")
-        fb.className = "card-cap-fallback"
-        fb.textContent = title.replace(/[^a-z0-9]/i,"").charAt(0).toUpperCase() || "?"
+        fb.className = "cardcap-fallback"
         card.appendChild(fb)
     }
 
     const body = document.createElement("div")
-    body.className = "card-body"
+    body.className = "cardbody"
     const t = document.createElement("div")
-    t.className = "card-title"
+    t.className = "cardtitle"
     t.textContent = title
     const meta = document.createElement("div")
-    meta.className = "card-meta"
+    meta.className = "cardmeta"
     const date = latestdate(app.depots)
     meta.innerHTML =
-        (app.appid != null ? `<span><b>app</b> ${app.appid}</span>` : "") +
+        (app.appid != null ? `<span><b>App</b> ${app.appid}</span>` : "") +
         `<span>${app.depots.length === 1 ? "1 depot" : app.depots.length+" depots"}</span>` +
         (date ? `<span>${date}</span>` : "")
     body.append(t,meta)
@@ -130,7 +137,6 @@ function makecard(app) {
 els.search.addEventListener("input",() => renderlist(els.search.value))
 
 /*//////////////////////////////////////////////////////////////////////*/
-// sidebar - game detail
 
 function openapp(app) {
     els.empty.hidden = true
@@ -138,221 +144,181 @@ function openapp(app) {
     els.content.innerHTML = ""
     const title = app.label || `depot ${app.depots[0]}`
 
+    const hero = document.createElement("div")
+    hero.className = "detailhero"
     const herosrc = herourl(app.appid)
     if (herosrc) {
-        const hero = document.createElement("div")
-        hero.className = "detail-hero"
         const img = document.createElement("img")
         img.src = herosrc
         hero.appendChild(img)
-        els.content.appendChild(hero)
     }
+    els.content.appendChild(hero)
 
     const head = document.createElement("div")
-    head.className = "detail-head" + (herosrc ? " with-hero" : "")
+    head.className = "detailhead"
     const h = document.createElement("div")
-    h.className = "detail-title"
+    h.className = "detailtitle"
     h.textContent = title
     head.appendChild(h)
     if (app.appid != null) {
-        const sub = document.createElement("div")
-        sub.className = "detail-appid"
-        sub.innerHTML = `<a href="https://store.steampowered.com/app/${app.appid}" target="_blank" rel="noopener">steam app ${app.appid} &#8599;</a>`
-        head.appendChild(sub)
+        const links = document.createElement("div")
+        links.className = "detaillinks"
+        links.innerHTML =
+            `<a class="detaillink" href="https://store.steampowered.com/app/${app.appid}" target="_blank" rel="noopener">Open on web</a>` +
+            `<a class="detaillink" href="steam://store/${app.appid}">Open in app</a>`
+        head.appendChild(links)
     }
     els.content.appendChild(head)
 
-    const picklabel = document.createElement("div")
-    picklabel.className = "section-label"
-    picklabel.textContent = app.depots.length === 1 ? "depot" : "depots"
-    els.content.appendChild(picklabel)
-
-    const picker = document.createElement("div")
-    picker.className = "depot-picker"
-    for (const depotid of app.depots) {
-        const row = document.createElement("button")
-        row.className = "depot-picker-row"
-        const date = latestdate([depotid])
-        row.innerHTML = `<span>depot ${depotid}</span><span class="muted">${keys[depotid] ? (date || "") : "no key"}</span>`
-        row.addEventListener("click",() => {
-            picker.querySelectorAll(".depot-picker-row").forEach(el => el.classList.remove("active"))
-            row.classList.add("active")
-            opendepot(depotid)
-        })
-        picker.appendChild(row)
-    }
-    els.content.appendChild(picker)
-
     const detail = document.createElement("div")
-    detail.className = "depot-detail"
+    detail.className = "depotdetail"
     els.content.appendChild(detail)
 
-    if (app.depots.length === 1) {
-        picker.querySelector(".depot-picker-row").classList.add("active")
-        opendepot(app.depots[0])
-    }
-}
-
-function opendepot(id) {
-    const entry = catalog[id]
-    const versions = resolvablevisions(entry)
-    const panel = els.content.querySelector(".depot-detail")
-    panel.innerHTML = ""
-
-    if (versions.length === 0) {
-        const warn = document.createElement("p")
-        warn.className = "depot-summary"
-        warn.textContent = "no naive 0..v chain available (this depot likely had a valve reset, which needs --blobcrc handling the browser doesn't do)"
-        panel.appendChild(warn)
-        return
-    }
-
-    const controls = document.createElement("div")
-    controls.className = "controls"
-    const versionselect = document.createElement("select")
-    versionselect.className = "version-select"
-    for (const v of versions) {
+    const selectors = document.createElement("div")
+    selectors.className = "selectors"
+    const depotselect = document.createElement("select")
+    for (const id of app.depots) {
         const opt = document.createElement("option")
-        opt.value = v
-        const d = dates[id]?.[v]
-        opt.textContent = `version ${v}${d ? " - "+d : ""}`
-        versionselect.appendChild(opt)
+        opt.value = id
+        opt.textContent = `depot ${id}${keys[id] ? "" : " (no key)"}`
+        depotselect.appendChild(opt)
     }
-    versionselect.value = versions[versions.length-1]
-    const loadbtn = document.createElement("button")
-    loadbtn.className = "btn btn-blue"
-    loadbtn.textContent = "load files"
-    loadbtn.addEventListener("click",() => loadversion(id,Number(versionselect.value)))
-    controls.append(versionselect,loadbtn)
-    panel.appendChild(controls)
+    depotselect.disabled = app.depots.length <= 1
+    const versionselect = document.createElement("select")
+    selectors.append(depotselect,versionselect)
+    detail.appendChild(selectors)
 
     const body = document.createElement("div")
-    body.className = "depot-body"
-    panel.appendChild(body)
+    body.className = "depotbody"
+    detail.appendChild(body)
 
-    // auto-load the newest version
-    loadversion(id,versions[versions.length-1])
+    function fillversions(depot) {
+        const versions = resolvablevisions(catalog[depot])
+        versionselect.innerHTML = ""
+        for (const v of versions) {
+            const opt = document.createElement("option")
+            opt.value = v
+            const d = dates[depot]?.[v]
+            opt.textContent = `version ${v}${d ? " - "+d : ""}`
+            versionselect.appendChild(opt)
+        }
+        versionselect.disabled = versions.length <= 1
+        if (versions.length) versionselect.value = versions[versions.length-1]
+        return versions
+    }
+
+    depotselect.addEventListener("change",() => {
+        const versions = fillversions(depotselect.value)
+        if (versions.length) loadversion(depotselect.value,Number(versionselect.value),body)
+        else shownoversions(body)
+    })
+    versionselect.addEventListener("change",() => loadversion(depotselect.value,Number(versionselect.value),body))
+
+    const versions = fillversions(app.depots[0])
+    if (versions.length) loadversion(app.depots[0],versions[versions.length-1],body)
+    else shownoversions(body)
+}
+
+function shownoversions(body) {
+    body.innerHTML = ""
+    const warn = document.createElement("p")
+    warn.className = "depotsummary"
+    warn.textContent = "No complete version chain for this depot (it likely had a valve reset, which needs --blobcrc handling the browser doesn't do)"
+    body.appendChild(warn)
 }
 
 /*//////////////////////////////////////////////////////////////////////*/
-// load + render a depot version's file tree
 
-async function loadversion(depot,version) {
-    const body = els.content.querySelector(".depot-body")
-    if (!body) return
-    body.innerHTML = ""
-    const loading = document.createElement("p")
-    loading.className = "depot-summary"
-    loading.textContent = "loading manifest..."
-    body.appendChild(loading)
-
+async function loadversion(depot,version,body) {
+    body.innerHTML = `<p class="depotsummary">loading files...</p>`
     try {
         const chain = resolvechain(catalog[depot],version)
         startprogress(`loading depot ${depot} v${version}`,true)
-        const {fileids,manifest} = await loaddepot(proxybase(),depot,chain,s => updateprogresslabel(s))
+        const manifest = await loadmanifest(proxybase(),depot,chain)
         endprogress()
-        const roundkeys = keys[depot] ? hexkeytoroundkeys(keys[depot]) : null
 
+        const roundkeys = keys[depot] ? hexkeytoroundkeys(keys[depot]) : null
         const totalsize = manifest.files.reduce((a,f) => a+f.size,0)
-        const encrypted = !roundkeys && [...fileids.values()].some(i => i.filemode === 2 || i.filemode === 3)
+        const d = dates[depot]?.[version]
 
         body.innerHTML = ""
+        const row = document.createElement("div")
+        row.className = "depotsummary-row"
         const summary = document.createElement("div")
-        summary.className = "depot-summary"
-        const d = dates[depot]?.[version]
-        summary.innerHTML = `<b>${manifest.files.length}</b> files &middot; <b>${formatbytes(totalsize)}</b>` +
-            (d ? ` &middot; ${d}` : "") +
-            (encrypted ? ` &middot; <span style="color:#e0a94e">encrypted, no key</span>` : "")
-        body.appendChild(summary)
-
+        summary.className = "depotsummary"
+        summary.innerHTML = `<b>${manifest.files.length}</b> files &middot; <b>${formatbytes(totalsize)}</b>${d ? " &middot; "+d : ""}`
         const dlall = document.createElement("button")
         dlall.className = "btn"
-        dlall.textContent = "download all as zip"
-        dlall.addEventListener("click",() => downloadall(depot,chain,fileids,manifest,roundkeys,dlall))
-        body.appendChild(dlall)
+        dlall.textContent = "Download .zip"
+        dlall.addEventListener("click",() => downloadall(depot,chain,manifest,roundkeys,dlall))
+        row.append(summary,dlall)
+        body.appendChild(row)
 
         const tree = buildtree(manifest.files)
-        body.appendChild(rendertree(tree,depot,chain,fileids,roundkeys))
+        body.appendChild(rendertree(tree,depot,chain,roundkeys,0))
     } catch (err) {
         endprogress()
-        body.innerHTML = ""
-        const e = document.createElement("p")
-        e.className = "depot-summary"
-        e.style.color = "#ff6b6b"
-        e.textContent = `error: ${err.message}`
-        body.appendChild(e)
+        body.innerHTML = `<p class="depotsummary" style="color:#ff6b6b">Error?! ${escapehtml(err.message)}</p>`
     }
 }
 
-// group flat file paths into a nested {folders,files} tree
 function buildtree(files) {
     const root = {folders: new Map(), files: [], size: 0, count: 0}
     for (const f of files) {
         const parts = f.path.split("/")
         const name = parts.pop()
         let node = root
+        root.size += f.size; root.count++
         for (const p of parts) {
             if (!node.folders.has(p)) node.folders.set(p,{folders: new Map(), files: [], size: 0, count: 0})
             node = node.folders.get(p)
+            node.size += f.size; node.count++
         }
         node.files.push({name,file: f})
-        // roll size/count up the path
-        let n = root
-        n.size += f.size; n.count++
-        node = root
-        for (const p of parts) { node = node.folders.get(p); node.size += f.size; node.count++ }
     }
     return root
 }
 
 const dlicon = `<svg viewBox="0 0 24 24"><path d="M12 16l-6-6h4V3h4v7h4l-6 6zm-8 3h16v2H4v-2z"/></svg>`
 
-function rendertree(node,depot,chain,fileids,roundkeys,depth = 0) {
-    const container = document.createElement(depth === 0 ? "div" : "div")
-    container.className = depth === 0 ? "tree" : "tree-children"
+function rendertree(node,depot,chain,roundkeys,depth) {
+    const container = document.createElement("div")
+    container.className = depth === 0 ? "tree" : "treechildren"
 
-    const foldernames = [...node.folders.keys()].sort((a,b) => a.localeCompare(b))
-    for (const fname of foldernames) {
+    for (const fname of [...node.folders.keys()].sort((a,b) => a.localeCompare(b))) {
         const child = node.folders.get(fname)
         const details = document.createElement("details")
-        details.className = "tree-folder"
-        if (depth === 0 && foldernames.length <= 3) details.open = true
+        details.className = "treefolder"
+        if (depth === 0 && node.folders.size <= 3) details.open = true
         const summary = document.createElement("summary")
         summary.innerHTML =
-            `<span class="tree-caret">&#9654;</span>` +
-            `<span class="tree-folder-name">${escapehtml(fname)}</span>` +
-            `<span class="tree-folder-meta">${child.count} &middot; ${formatbytes(child.size)}</span>`
+            `<span class="treecaret">&#9654;</span>` +
+            `<span class="treefoldername">${escapehtml(fname)}</span>` +
+            `<span class="treefoldermeta">${child.count} &middot; ${formatbytes(child.size)}</span>`
         details.appendChild(summary)
-        // lazily render children the first time the folder opens
         let rendered = false
-        details.addEventListener("toggle",() => {
-            if (details.open && !rendered) {
-                rendered = true
-                details.appendChild(rendertree(child,depot,chain,fileids,roundkeys,depth+1))
-            }
-        })
-        if (details.open) {
-            rendered = true
-            details.appendChild(rendertree(child,depot,chain,fileids,roundkeys,depth+1))
+        const render = () => {
+            if (!rendered) { rendered = true; details.appendChild(rendertree(child,depot,chain,roundkeys,depth+1)) }
         }
+        details.addEventListener("toggle",() => { if (details.open) render() })
+        if (details.open) render()
         container.appendChild(details)
     }
 
-    const files = node.files.slice().sort((a,b) => a.name.localeCompare(b.name))
-    for (const {name,file} of files) {
+    for (const {name,file} of node.files.sort((a,b) => a.name.localeCompare(b.name))) {
         const row = document.createElement("div")
-        row.className = "tree-file"
+        row.className = "treefile"
         const n = document.createElement("span")
-        n.className = "tree-file-name"
+        n.className = "treefilename"
         n.textContent = name
         const sz = document.createElement("span")
-        sz.className = "tree-file-size"
+        sz.className = "treefilesize"
         sz.textContent = formatbytes(file.size)
         const btn = document.createElement("button")
-        btn.className = "tree-file-dl"
+        btn.className = "treefiledl"
         btn.title = "download"
         btn.innerHTML = dlicon
-        btn.addEventListener("click",() => downloadfile(depot,chain,fileids,file,roundkeys,btn))
+        btn.addEventListener("click",() => downloadfile(depot,chain,file,roundkeys,btn))
         row.append(n,sz,btn)
         container.appendChild(row)
     }
@@ -360,54 +326,51 @@ function rendertree(node,depot,chain,fileids,roundkeys,depth = 0) {
 }
 
 /*//////////////////////////////////////////////////////////////////////*/
-// single file download
 
-async function downloadfile(depot,chain,fileids,f,roundkeys,btn) {
+async function downloadfile(depot,chain,f,roundkeys,btn) {
     btn.disabled = true
     try {
+        startprogress(`Extracting ${f.path.split("/").pop()}`,true)
+        const fileids = await getfileids(depot,chain)
         const info = fileids.get(f.fileid)
-        if (!info) throw new Error("file id not in checksum table")
-        startprogress(`extracting ${f.path.split("/").pop()}`,true)
+        if (!info) throw new Error("File ID not in checksum table")
         const bytes = await extractfile(proxybase(),depot,chain,info,roundkeys)
         endprogress()
         savefile(new Blob([bytes]),f.path.split("/").pop())
     } catch (err) {
-        endprogress()
-        setstatus(`error: ${err.message}`,true)
+        showprogresserror(err.message)
     } finally {
         btn.disabled = false
     }
 }
 
-/*//////////////////////////////////////////////////////////////////////*/
-// whole-depot zip download
-
 let cancelflag = false
 
-async function downloadall(depot,chain,fileids,manifest,roundkeys,btn) {
+async function downloadall(depot,chain,manifest,roundkeys,btn) {
     btn.disabled = true
     cancelflag = false
-    const zip = createzip()
-    const total = manifest.files.length
-    const versiondate = dates[depot]?.[chain[chain.length-1].version]
-    const zipdate = versiondate ? new Date(versiondate+"T00:00:00Z") : new Date()
-
-    startprogress(`preparing depot ${depot}`,false)
     try {
+        startprogress(`Preparing depot ${depot}`,true)
+        const fileids = await getfileids(depot,chain)
+
+        const zip = createzip()
+        const versiondate = dates[depot]?.[chain[chain.length-1].version]
+        const zipdate = versiondate ? new Date(versiondate+"T00:00:00Z") : new Date()
+
         await extractall(proxybase(),depot,chain,fileids,manifest,roundkeys,
             async (i,n,path,bytes) => {
                 if (cancelflag) throw new CancelError()
                 await zip.add(path,bytes,zipdate)
-                setprogress(i/n,`zipping ${i}/${n}`,path)
+                setprogress(i/n,`Zipping ${i}/${n}`,path)
             },
             s => updateprogresslabel(s))
-        setprogress(1,"finalizing zip...","")
-        const blob = zip.finish()
-        savefile(blob,`depot_${depot}_v${chain[chain.length-1].version}.zip`)
+
+        setprogress(1,"Finalizing zip...","")
+        savefile(zip.finish(),`depot_${depot}_v${chain[chain.length-1].version}.zip`)
         endprogress()
     } catch (err) {
-        endprogress()
-        if (!(err instanceof CancelError)) setstatus(`download failed: ${err.message}`,true)
+        if (err instanceof CancelError) endprogress()
+        else showprogresserror(err.message)
     } finally {
         btn.disabled = false
     }
@@ -416,14 +379,19 @@ async function downloadall(depot,chain,fileids,manifest,roundkeys,btn) {
 class CancelError extends Error {}
 
 /*//////////////////////////////////////////////////////////////////////*/
-// progress bar
 
 function startprogress(label,indeterminate) {
     els.progress.hidden = false
     els.progressLabel.textContent = label
+    els.progressLabel.style.color = ""
     els.progressSub.textContent = ""
     els.progressFill.classList.toggle("indeterminate",!!indeterminate)
     if (!indeterminate) els.progressFill.style.width = "0%"
+}
+function updateprogress(frac,label) {
+    els.progressFill.classList.remove("indeterminate")
+    els.progressFill.style.width = `${Math.round(frac*100)}%`
+    if (label) els.progressLabel.textContent = label
 }
 function updateprogresslabel(text) { els.progressLabel.textContent = text }
 function setprogress(frac,label,sub) {
@@ -433,7 +401,15 @@ function setprogress(frac,label,sub) {
     els.progressSub.textContent = sub || ""
 }
 function endprogress() { els.progress.hidden = true }
-els.progressCancel.addEventListener("click",() => { cancelflag = true; updateprogresslabel("cancelling...") })
+function showprogresserror(msg) {
+    els.progress.hidden = false
+    els.progressFill.classList.remove("indeterminate")
+    els.progressLabel.style.color = "#ff6b6b"
+    els.progressLabel.textContent = `error: ${msg}`
+    els.progressSub.textContent = ""
+    setTimeout(() => endprogress(),4000)
+}
+els.progressCancel.addEventListener("click",() => {cancelflag = true; updateprogresslabel("Cancelling...")})
 
 /*//////////////////////////////////////////////////////////////////////*/
 

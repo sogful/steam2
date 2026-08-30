@@ -1,7 +1,3 @@
-// minimal aes-128 forward cipher, enough to drive cfb mode (cfb only ever
-// needs the block cipher's encrypt direction, on both the encrypt and
-// decrypt side of the stream)
-
 const sbox = new Uint8Array([
 0x63,0x7c,0x77,0x7b,0xf2,0x6b,0x6f,0xc5,0x30,0x01,0x67,0x2b,0xfe,0xd7,0xab,0x76,
 0xca,0x82,0xc9,0x7d,0xfa,0x59,0x47,0xf0,0xad,0xd4,0xa2,0xaf,0x9c,0xa4,0x72,0xc0,
@@ -23,12 +19,13 @@ const sbox = new Uint8Array([
 
 const rcon = new Uint8Array([0x01,0x02,0x04,0x08,0x10,0x20,0x40,0x80,0x1b,0x36])
 
+/*//////////////////////////////////////////////////////////////////////*/
+
 function xtime(a) {
     return ((a<<1) ^ (((a>>7)&1)*0x1b)) & 0xff
 }
 
 export function expandkey(key) {
-    // key: 16 byte array, returns 11 round keys of 16 bytes each, flattened
     const w = new Uint8Array(176)
     w.set(key,0)
     let temp = new Uint8Array(4)
@@ -44,7 +41,6 @@ export function expandkey(key) {
 }
 
 export function encryptblock(state,roundkeys) {
-    // state: 16 byte uint8array, mutated in place, column major (aes state layout)
     addroundkey(state,roundkeys,0)
     for (let round=1; round<10; round++) {
         subbytes(state)
@@ -67,7 +63,6 @@ function subbytes(state) {
 }
 
 function shiftrows(state) {
-    // state indices are column major: state[col*4+row]
     let t
     // row1: shift left 1
     t=state[1]; state[1]=state[5]; state[5]=state[9]; state[9]=state[13]; state[13]=t

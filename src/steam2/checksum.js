@@ -1,9 +1,7 @@
-// port of the FileIdTable / checksum blob parser in extract/main.cpp
-
 export function parsechecksumtable(buf) {
     const view = new DataView(buf.buffer,buf.byteOffset,buf.byteLength)
     const magic = view.getUint32(0,true)
-    if (magic !== 0x34457234) throw new Error("checksum table: bad magic")
+    if (magic !== 0x34457234) throw new Error("Checksum table: bad magic")
     const version = view.getUint32(4,true)
     const numfileblocks = view.getUint32(8,true)
     const numitems = view.getUint32(12,true)
@@ -12,10 +10,10 @@ export function parsechecksumtable(buf) {
     const blocksize = view.getUint32(24,true)
     const largestnumblocks = view.getUint32(28,true)
 
-    if (offset1 !== 0x20) throw new Error("checksum table: bad fileidtable offset")
-    if (offset2 !== 0x20 + 0x10*numfileblocks) throw new Error("checksum table: bad mapping table offset")
-    if (blocksize !== 0x8000) throw new Error("checksum table: unexpected blocksize")
-    if (version !== 0 && version !== 1) throw new Error("checksum table: bad version")
+    if (offset1 !== 0x20) throw new Error("Checksum table: bad fileidtable offset")
+    if (offset2 !== 0x20 + 0x10*numfileblocks) throw new Error("Checksum table: bad mapping table offset")
+    if (blocksize !== 0x8000) throw new Error("Checksum table: unexpected blocksize")
+    if (version !== 0 && version !== 1) throw new Error("Checksum table: bad version")
 
     let pos = 0x20
     const tableentries = []
@@ -33,7 +31,7 @@ export function parsechecksumtable(buf) {
     let maxblocksactual = 0
 
     for (const entry of tableentries) {
-        if (pos !== entry.offset) throw new Error("checksum table: reader position mismatch")
+        if (pos !== entry.offset) throw new Error("Checksum table: reader position mismatch")
         filecountactual += entry.filecount
         for (let fileid = entry.fileidstart; fileid < entry.fileidstart+entry.filecount; fileid++) {
             let filesize, offset, numblocksraw
@@ -50,7 +48,7 @@ export function parsechecksumtable(buf) {
             }
             const filemode = numblocksraw >>> 24
             const numblocks = numblocksraw & 0x00ffffff
-            if (filemode !== 1 && filemode !== 2 && filemode !== 3) throw new Error("checksum table: filemode out of range")
+            if (filemode !== 1 && filemode !== 2 && filemode !== 3) throw new Error("Checksum table: filemode out of range")
             maxblocksactual = Math.max(maxblocksactual,numblocks)
 
             const blocks = []
@@ -66,9 +64,9 @@ export function parsechecksumtable(buf) {
 
     const footermagic = view.getUint32(pos,true)
     pos += 4
-    if (footermagic !== 0x34457234) throw new Error("checksum table: bad footer magic")
-    if (maxblocksactual !== largestnumblocks) throw new Error("checksum table: block count mismatch")
-    if (filecountactual !== numitems) throw new Error("checksum table: file count mismatch")
+    if (footermagic !== 0x34457234) throw new Error("Checksum table: bad footer magic")
+    if (maxblocksactual !== largestnumblocks) throw new Error("Checksum table: block count mismatch")
+    if (filecountactual !== numitems) throw new Error("Checksum table: file count mismatch")
 
     return fileids
 }

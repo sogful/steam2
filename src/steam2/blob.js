@@ -1,7 +1,4 @@
-// port of blobng.hpp - the valve "blob" tlv container format
-
 export function readblobkey(n) {
-    // rb32: raw little endian bytes of n used as a 4 byte tlv key
     return new Uint8Array([n & 0xff,(n>>8) & 0xff,(n>>16) & 0xff,(n>>24) & 0xff])
 }
 
@@ -11,8 +8,9 @@ function bytesequal(a,b) {
     return true
 }
 
+/*//////////////////////////////////////////////////////////////////////*/
+
 export function parsetlv(buf) {
-    // buf: uint8array of a single tlv blob (magic 0x5001 ... totalsize)
     const view = new DataView(buf.buffer,buf.byteOffset,buf.byteLength)
     const magic = view.getUint16(0,true)
     if (magic !== 0x5001) throw new Error("blob: bad magic")
@@ -45,10 +43,10 @@ export async function inflatezlib(bytes) {
 export async function parsecompressedblob(buf) {
     const view = new DataView(buf.buffer,buf.byteOffset,buf.byteLength)
     const magic = view.getUint16(0,true)
-    if (magic !== 0x4301) throw new Error("blob: bad magic in compressed blob")
+    if (magic !== 0x4301) throw new Error("Bad magic in compressed blob")
     const unpackedsize = Number(view.getBigUint64(10,true))
     const compressed = buf.subarray(20)
     const decompressed = await inflatezlib(compressed)
-    if (decompressed.length !== unpackedsize) throw new Error("blob: compressed blob size mismatch")
+    if (decompressed.length !== unpackedsize) throw new Error("Compressed blob size mismatch")
     return parsetlv(decompressed)
 }

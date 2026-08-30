@@ -1,5 +1,3 @@
-// port of steam2ng.hpp manifest::from_memory
-
 const headerfields = [
     "mstversion","appid","verid","numofnodes","numoffiles","compressionblksize",
     "binarysize","stringtablesize","hashbuckets","nummfpnodes","numuserconfignodes",
@@ -11,8 +9,8 @@ export function parsemanifest(buf) {
     const header = {}
     headerfields.forEach((name,i) => header[name] = view.getUint32(i*4,true))
 
-    if (header.mstversion !== 3 && header.mstversion !== 4) throw new Error("manifest: bad version")
-    if (header.binarysize !== buf.length) throw new Error("manifest: size mismatch")
+    if (header.mstversion !== 3 && header.mstversion !== 4) throw new Error("Bad manifest version")
+    if (header.binarysize !== buf.length) throw new Error("Manifest size mismatch")
 
     const headersize = headerfields.length*4
     const nodesize = 7*4

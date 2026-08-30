@@ -1,9 +1,3 @@
-// tiny zip writer - just enough to bundle extracted depot files into one
-// download. deflate via the browser's CompressionStream (no library), crc32
-// by hand. builds the whole archive in memory then hands back a Blob, which
-// is fine for the depot sizes here (well under the 4gb zip64 boundary; we
-// throw rather than silently corrupt if a bundle would cross it).
-
 const crctable = (() => {
     const t = new Uint32Array(256)
     for (let n=0; n<256; n++) {
@@ -27,7 +21,6 @@ async function deflateraw(bytes) {
 
 const encoder = new TextEncoder()
 
-// dos date/time packing for the zip local/central headers
 function dosdatetime(date) {
     const d = date || new Date()
     const time = (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1)
@@ -44,18 +37,18 @@ export function createzip() {
 
     return {
         async add(name,bytes,date) {
-            if (offset > 0xfffffff0) throw new Error("zip: archive exceeds 4gb (zip64 not supported)")
+            if (offset > 0xfffffff0) throw new Error("Archive exceeds 4gb (zip64 not supported)")
             const nameBytes = encoder.encode(name)
             const crc = crc32(bytes)
             const {time,day} = dosdatetime(date)
             let method = 8
             let data = await deflateraw(bytes)
-            if (data.length >= bytes.length) { method = 0; data = bytes } // store if deflate didn't help
+            if (data.length >= bytes.length) { method = 0; data = bytes }
 
             const local = new DataView(new ArrayBuffer(30))
             local.setUint32(0,0x04034b50,true)
-            local.setUint16(4,20,true)          // version needed
-            local.setUint16(6,0x0800,true)      // utf-8 filename flag
+            local.setUint16(4,20,true)
+            local.setUint16(6,0x0800,true)
             local.setUint16(8,method,true)
             local.setUint16(10,time,true)
             local.setUint16(12,day,true)
@@ -77,9 +70,9 @@ export function createzip() {
             for (const f of files) {
                 const c = new DataView(new ArrayBuffer(46))
                 c.setUint32(0,0x02014b50,true)
-                c.setUint16(4,20,true)          // version made by
-                c.setUint16(6,20,true)          // version needed
-                c.setUint16(8,0x0800,true)      // utf-8 flag
+                c.setUint16(4,20,true)
+                c.setUint16(6,20,true)
+                c.setUint16(8,0x0800,true)
                 c.setUint16(10,f.method,true)
                 c.setUint16(12,f.time,true)
                 c.setUint16(14,f.day,true)
