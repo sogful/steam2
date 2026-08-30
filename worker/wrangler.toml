@@ -1,0 +1,3 @@
+name = "steam2-archive-proxy"
+main = "proxy.js"
+compatibility_date = "2026-08-01"

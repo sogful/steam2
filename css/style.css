@@ -1,0 +1,159 @@
+* {box-sizing: border-box}
+
+body {
+    margin: 0;
+    background: #16202d;
+    color: #c7d5e0;
+    font-family: Arial, sans-serif;
+}
+
+.topbar {
+    padding: 16px 24px;
+    background: #1b2838;
+    border-bottom: 1px solid #0e1620;
+}
+
+.topbar h1 {
+    margin: 0 0 10px;
+    font-size: 1.3em;
+    color: #ffffff;
+}
+
+.topbar-controls {
+    display: flex;
+    gap: 10px;
+}
+
+.proxy-input {
+    flex: 1;
+    padding: 8px 10px;
+}
+
+.search-input {
+    width: 280px;
+    padding: 8px 10px;
+}
+
+.status-line {
+    margin-top: 8px;
+    color: #66c0f4;
+    font-size: 0.85em;
+}
+
+.status-error {color: #e05a4e}
+
+main {
+    display: flex;
+    gap: 16px;
+    padding: 16px 24px;
+}
+
+.depot-list {
+    flex: 1;
+    display: grid;
+    grid-template-columns: repeat(auto-fill,minmax(280px,1fr));
+    gap: 12px;
+}
+
+.depot-card {
+    display: flex;
+    gap: 10px;
+    background: #1b2838;
+    border-radius: 4px;
+    overflow: hidden;
+    cursor: pointer;
+}
+
+.depot-card:hover {background: #223549}
+
+.depot-capsule {
+    width: 84px;
+    height: 126px;
+    object-fit: cover;
+    background: #0e1620;
+    flex-shrink: 0;
+}
+
+.depot-info {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+    padding: 8px;
+}
+
+.depot-hero {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    opacity: 0.35;
+    z-index: 0;
+}
+
+.depot-title, .depot-sub {
+    position: relative;
+    z-index: 1;
+}
+
+.depot-title {
+    font-weight: bold;
+    color: #ffffff;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.depot-sub {
+    font-size: 0.8em;
+    color: #8f98a0;
+}
+
+.img-hidden {display: none}
+
+.detail-panel {
+    width: 380px;
+    flex-shrink: 0;
+    background: #1b2838;
+    border-radius: 4px;
+    padding: 14px;
+    max-height: 80vh;
+    overflow-y: auto;
+}
+
+.detail-panel.hidden {display: none}
+
+.detail-panel h2 {
+    margin-top: 0;
+    font-size: 1.1em;
+    color: #ffffff;
+}
+
+.version-select {
+    margin-right: 8px;
+    padding: 4px;
+}
+
+.file-list {margin-top: 12px}
+
+.file-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 0;
+    border-bottom: 1px solid #0e1620;
+    font-size: 0.85em;
+}
+
+.file-name {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.file-size {
+    color: #8f98a0;
+    flex-shrink: 0;
+}
