@@ -57,7 +57,6 @@ export function searchapps(apps,query) {
         if (!q || app.depots.includes(q) || (app.appid != null && String(app.appid) === q) || label.toLowerCase().includes(q)) {
             results.push({key,...app})
         }
-        if (results.length >= 500) break
     }
     return results
 }

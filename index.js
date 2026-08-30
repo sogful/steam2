@@ -84,6 +84,10 @@ function herourl(appid) {
     const e = appid != null ? images[appid] : null
     return e && e[1] ? `https://cdn.akamai.steamstatic.com/steam/apps/${appid}/${e[1]}` : null
 }
+function cardbgurl(appid) {
+    const e = appid != null ? images[appid] : null
+    return e && e[1] ? `https://cdn.akamai.steamstatic.com/steam/apps/${appid}/header_292x136.jpg` : null
+}
 
 function latestdate(depots) {
     let best = null
@@ -111,11 +115,35 @@ function platformicons(platforms) {
 
 /*//////////////////////////////////////////////////////////////////////*/
 
+const BATCH = 120
+let listresults = [], listshown = 0, listio = null
+
 function renderlist(query) {
-    const results = searchapps(apps,query)
+    listresults = searchapps(apps,query)
+    listshown = 0
     els.list.innerHTML = ""
+    if (listio) { listio.disconnect(); listio = null }
+    rendermore()
+    if (listshown < listresults.length) {
+        const sentinel = document.createElement("div")
+        sentinel.className = "listsentinel"
+        els.list.appendChild(sentinel)
+        listio = new IntersectionObserver(entries => {
+            if (entries[0].isIntersecting) {
+                els.list.removeChild(sentinel)
+                rendermore()
+                if (listshown < listresults.length) els.list.appendChild(sentinel)
+                else { listio.disconnect(); listio = null }
+            }
+        },{root: els.list,rootMargin: "600px"})
+        listio.observe(sentinel)
+    }
+}
+
+function rendermore() {
     const frag = document.createDocumentFragment()
-    for (const app of results) frag.appendChild(makecard(app))
+    const end = Math.min(listshown+BATCH,listresults.length)
+    for (; listshown<end; listshown++) frag.appendChild(makecard(listresults[listshown]))
     els.list.appendChild(frag)
 }
 
@@ -125,12 +153,18 @@ function makecard(app) {
     const {main,rest} = splitlabel(app.label)
     const title = main || `depot ${app.depots[0]}`
 
-    const herosrc = herourl(app.appid)
+    const herosrc = cardbgurl(app.appid)
     if (herosrc) {
         const hero = document.createElement("img")
         hero.className = "cardhero"
         hero.loading = "lazy"
+        hero.decoding = "async"
         hero.src = herosrc
+        hero.onerror = () => {
+            if (hero.dataset.fb) return hero.remove()
+            hero.dataset.fb = "1"
+            hero.src = herosrc.replace("header_292x136.jpg","header.jpg")
+        }
         card.appendChild(hero)
     }
 
@@ -139,6 +173,7 @@ function makecard(app) {
         const cap = document.createElement("img")
         cap.className = "cardcap"
         cap.loading = "lazy"
+        cap.decoding = "async"
         cap.src = capsrc
         card.appendChild(cap)
     } else {
