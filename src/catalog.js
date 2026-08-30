@@ -88,8 +88,11 @@ export function resolvechain(entry,targetversion) {
     for (let v=0; v<=targetversion; v++) {
         const blobs = entry.blobs[String(v)]
         const dats = entry.dats[String(v)]
-        if (!blobs || !dats) throw new Error(`Missing blob/dat for version ${v}`)
+        if (!blobs || !dats) continue
         chain.push({version: v, blob: blobs[0], dat: dats[0], ambiguous: blobs.length>1 || dats.length>1})
+    }
+    if (!chain.length || chain[chain.length-1].version !== targetversion) {
+        throw new Error(`Version ${targetversion} is missing from the archive...`)
     }
     return chain
 }
