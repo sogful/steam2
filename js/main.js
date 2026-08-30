@@ -3,22 +3,16 @@ import { loaddepot, extractfile } from "./steam2/depot.js"
 import { hexkeytoroundkeys } from "./steam2/decode.js"
 
 const els = {
-    proxyinput: document.querySelector(".proxy-input"),
     search: document.querySelector(".search-input"),
     list: document.querySelector(".depot-list"),
     detail: document.querySelector(".detail-panel"),
     status: document.querySelector(".status-line"),
 }
 
-const defaultproxy = localStorage.getItem("s2proxybase") || ""
-els.proxyinput.value = defaultproxy
-
-els.proxyinput.addEventListener("change",() => {
-    localStorage.setItem("s2proxybase",els.proxyinput.value.trim())
-})
+const proxybaseurl = "https://steam2cors.coolsite.cv"
 
 function proxybase() {
-    return els.proxyinput.value.trim().replace(/\/+$/,"")
+    return proxybaseurl
 }
 
 function setstatus(text,iserror) {

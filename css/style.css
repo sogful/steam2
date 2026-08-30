@@ -24,13 +24,8 @@ body {
     gap: 10px;
 }
 
-.proxy-input {
-    flex: 1;
-    padding: 8px 10px;
-}
-
 .search-input {
-    width: 280px;
+    flex: 1;
     padding: 8px 10px;
 }
 
