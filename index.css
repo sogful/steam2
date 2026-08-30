@@ -1,13 +1,38 @@
 * {box-sizing: border-box}
 
+html, body {height: 100%}
+
 body {
     margin: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
     background: #171a21;
     color: #c6d4df;
     font-family: "Motiva Sans", Arial, Helvetica, sans-serif;
+    scrollbar-color: #434953 transparent;
 }
 
+::-webkit-scrollbar {
+    width: 14px;
+    height: 12px;
+    background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+    background-color: #434953;
+    border-radius: 10px;
+    border: 4px solid transparent;
+    background-clip: padding-box;
+    min-height: 32px;
+    min-width: 32px;
+}
+
+::-webkit-scrollbar-thumb:hover {background-color: #4e5157}
+::-webkit-scrollbar-corner {background: transparent}
+
 .topbar {
+    flex-shrink: 0;
     padding: 16px 24px;
     background: linear-gradient(180deg,#1b2838 0%,#171a21 100%);
     border-bottom: 1px solid #000000;
@@ -52,15 +77,24 @@ body {
 
 main {
     display: flex;
+    flex: 1;
+    min-height: 0;
     gap: 16px;
     padding: 16px 24px;
 }
 
 .depot-list {
     flex: 1;
+    min-width: 0;
+    height: 100%;
+    overflow-y: auto;
     display: grid;
+    align-content: start;
+    align-items: start;
+    grid-auto-rows: min-content;
     grid-template-columns: repeat(auto-fill,minmax(280px,1fr));
     gap: 12px;
+    padding-right: 6px;
 }
 
 .depot-card {
@@ -122,16 +156,18 @@ main {
     color: #8b929a;
 }
 
+.depot-sub a {color: #67c1f5}
+
 .img-hidden {display: none}
 
 .detail-panel {
     width: 380px;
     flex-shrink: 0;
+    height: 100%;
     background: #23262e;
     border: 1px solid #3d4450;
     border-radius: 4px;
     padding: 14px;
-    max-height: 80vh;
     overflow-y: auto;
 }
 
@@ -143,6 +179,32 @@ main {
     font-weight: 700;
     color: #ffffff;
 }
+
+.depot-picker {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin: 12px 0;
+}
+
+.depot-picker-row {
+    background: #171a21;
+    color: #c6d4df;
+    text-align: left;
+    font-weight: normal;
+    letter-spacing: normal;
+    border: 1px solid #3d4450;
+}
+
+.depot-picker-row:hover {background: #2a2e38}
+
+.depot-picker-row.active {
+    background: linear-gradient(135deg,#67c1f5 0%,#417a9b 100%);
+    color: #ffffff;
+    border-color: transparent;
+}
+
+.depot-detail {border-top: 1px solid #3d4450}
 
 .version-select {
     margin-right: 8px;

@@ -1,4 +1,4 @@
-import { loadcatalog, loadkeys, searchdepots, resolvablevisions, resolvechain } from "./src/catalog.js"
+import { loadcatalog, loadkeys, loadgroupappids, buildapps, searchapps, resolvablevisions, resolvechain } from "./src/catalog.js"
 import { loaddepot, extractfile } from "./src/steam2/depot.js"
 import { hexkeytoroundkeys } from "./src/steam2/decode.js"
 
@@ -23,14 +23,16 @@ function setstatus(text,iserror) {
 let catalog = null
 let keys = null
 let images = null
+let apps = null
 
 async function boot() {
     setstatus("loading depot catalog...")
-    const [c,k,i] = await Promise.all([loadcatalog(),loadkeys(),loadimages()])
+    const [c,k,g,i] = await Promise.all([loadcatalog(),loadkeys(),loadgroupappids(),loadimages()])
     catalog = c
     keys = k
     images = i
-    setstatus(`${Object.keys(catalog).length} depots indexed`)
+    apps = buildapps(catalog,g)
+    setstatus(`${Object.keys(catalog).length} depots across ${Object.keys(apps).length} games indexed`)
     renderlist("")
 }
 
@@ -38,32 +40,33 @@ function loadimages() {
     return fetch("assets/static/steam-images.json").then(r => r.ok ? r.json() : {}).catch(() => ({}))
 }
 
-// images.json only lists depot ids a prebuilt check confirmed actually have
-// steam cdn art - trying the other ~10k blind was flooding the console with
-// ORB-blocked 404s (steam serves a text/html error page for a missing
-// asset, which chrome refuses to hand to an <img> tag cross origin)
-function capsuleurl(depot) {
-    const entry = images[depot]
+// images.json is keyed by the group's resolved base appid and only lists ones
+// a prebuilt check confirmed actually have cdn art (trying ids blind was
+// flooding the console with ORB-blocked 404s - steam serves a text/html error
+// page for a missing asset, which chrome refuses to hand to an <img> tag
+// cross origin)
+function capsuleurl(appid) {
+    const entry = appid != null ? images[appid] : null
     if (!entry || !entry[0]) return null
-    return `https://cdn.akamai.steamstatic.com/steam/apps/${depot}/library_600x900.jpg`
+    return `https://cdn.akamai.steamstatic.com/steam/apps/${appid}/library_600x900.jpg`
 }
 
-function herourl(depot) {
-    const entry = images[depot]
+function herourl(appid) {
+    const entry = appid != null ? images[appid] : null
     if (!entry || !entry[1]) return null
-    return `https://cdn.akamai.steamstatic.com/steam/apps/${depot}/${entry[1]}`
+    return `https://cdn.akamai.steamstatic.com/steam/apps/${appid}/${entry[1]}`
 }
 
 function renderlist(query) {
-    const results = searchdepots(catalog,query)
+    const results = searchapps(apps,query)
     els.list.innerHTML = ""
-    for (const {id,label} of results) {
+    for (const app of results) {
         const card = document.createElement("div")
         card.className = "depot-card"
 
         const capsule = document.createElement("img")
         capsule.className = "depot-capsule"
-        const capsulesrc = capsuleurl(id)
+        const capsulesrc = capsuleurl(app.appid)
         if (capsulesrc) capsule.src = capsulesrc
         else capsule.classList.add("img-hidden")
 
@@ -72,35 +75,78 @@ function renderlist(query) {
 
         const hero = document.createElement("img")
         hero.className = "depot-hero"
-        const herosrc = herourl(id)
+        const herosrc = herourl(app.appid)
         if (herosrc) hero.src = herosrc
         else hero.classList.add("img-hidden")
 
         const title = document.createElement("div")
         title.className = "depot-title"
-        title.textContent = label || `depot ${id}`
+        title.textContent = app.label || `depot ${app.depots[0]}`
 
         const sub = document.createElement("div")
         sub.className = "depot-sub"
-        sub.textContent = `depot ${id}${keys[id] ? "" : " - no known key"}`
+        const depotword = app.depots.length === 1 ? `depot ${app.depots[0]}` : `${app.depots.length} depots`
+        sub.textContent = app.appid != null ? `app ${app.appid} - ${depotword}` : depotword
 
         info.append(hero,title,sub)
         card.append(capsule,info)
-        card.addEventListener("click",() => opendepot(id,label))
+        card.addEventListener("click",() => openapp(app))
         els.list.appendChild(card)
     }
 }
 
 els.search.addEventListener("input",() => renderlist(els.search.value))
 
-function opendepot(id,label) {
-    const entry = catalog[id]
-    const versions = resolvablevisions(entry)
+function openapp(app) {
     els.detail.innerHTML = ""
     els.detail.classList.remove("hidden")
 
     const heading = document.createElement("h2")
-    heading.textContent = `${label || "depot "+id} (${id})`
+    heading.textContent = app.label || `depot ${app.depots[0]}`
+    els.detail.appendChild(heading)
+
+    if (app.appid != null) {
+        const sub = document.createElement("p")
+        sub.className = "depot-sub"
+        const link = document.createElement("a")
+        link.href = `https://store.steampowered.com/app/${app.appid}`
+        link.target = "_blank"
+        link.rel = "noopener"
+        link.textContent = `steam app ${app.appid}`
+        sub.appendChild(link)
+        els.detail.appendChild(sub)
+    }
+
+    const picker = document.createElement("div")
+    picker.className = "depot-picker"
+    for (const depotid of app.depots) {
+        const row = document.createElement("button")
+        row.className = "depot-picker-row"
+        row.textContent = `depot ${depotid}${keys[depotid] ? "" : " (no known key)"}`
+        row.addEventListener("click",() => {
+            picker.querySelectorAll(".depot-picker-row").forEach(el => el.classList.remove("active"))
+            row.classList.add("active")
+            opendepot(depotid)
+        })
+        picker.appendChild(row)
+    }
+    els.detail.appendChild(picker)
+
+    const depotpanel = document.createElement("div")
+    depotpanel.className = "depot-detail"
+    els.detail.appendChild(depotpanel)
+
+    if (app.depots.length === 1) {
+        picker.querySelector(".depot-picker-row").classList.add("active")
+        opendepot(app.depots[0])
+    }
+}
+
+function opendepot(id) {
+    const entry = catalog[id]
+    const versions = resolvablevisions(entry)
+    const panel = els.detail.querySelector(".depot-detail")
+    panel.innerHTML = ""
 
     const versionselect = document.createElement("select")
     versionselect.className = "version-select"
@@ -119,18 +165,18 @@ function opendepot(id,label) {
     const filelist = document.createElement("div")
     filelist.className = "file-list"
 
-    els.detail.append(heading,versionselect,loadbtn,filelist)
+    panel.append(versionselect,loadbtn,filelist)
 
     if (versions.length === 0) {
         const warn = document.createElement("p")
         warn.textContent = "no naive 0..v chain available for this depot (likely needs --blobcrc reset handling, not supported here)"
-        els.detail.appendChild(warn)
+        panel.appendChild(warn)
     }
 }
 
 async function loadversion(depot,version) {
     const entry = catalog[depot]
-    const filelist = els.detail.querySelector(".file-list")
+    const filelist = els.detail.querySelector(".depot-detail .file-list")
     filelist.innerHTML = ""
     try {
         const chain = resolvechain(entry,version)
