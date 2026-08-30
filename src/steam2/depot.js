@@ -31,29 +31,55 @@ async function loadblobtlv(base,depot,file) {
     return parsetlv(bytes)
 }
 
-export async function loaddepot(base,depot,chain,onprogress) {
-    const fileids = new Map()
-    let manifest = null
+// the file LIST (names, sizes, tree) lives entirely in the selected version's
+// own blob manifest - so just fetch that one blob. this is what makes opening
+// a depot cheap no matter how many versions it has; the per-version checksum
+// chain (needed only to know where each file's bytes are) is deferred to
+// loadfileids, pulled in lazily the first time you actually extract.
+export async function loadmanifest(base,depot,chain) {
+    const last = chain[chain.length-1]
+    const tlv = await loadblobtlv(base,depot,last)
+    const manifestcompressed = tlvget(tlv,readblobkey(3))
+    if (!manifestcompressed) throw new Error(`blob v${last.version}: missing manifest`)
+    const innertlv = await parsecompressedblob(manifestcompressed)
+    const manifestbytes = tlvget(innertlv,readblobkey(0))
+    return parsemanifest(manifestbytes)
+}
 
-    for (const file of chain) {
-        onprogress?.(`reading blob ${depot} v${file.version}`)
-        const tlv = await loadblobtlv(base,depot,file)
-
-        const csumbytes = tlvget(tlv,readblobkey(4))
-        if (!csumbytes) throw new Error(`blob v${file.version}: missing checksum table`)
-        const blockfileids = parsechecksumtable(csumbytes)
-        for (const [fid,info] of blockfileids) fileids.set(fid,{...info,version: file.version})
-
-        if (file.version === chain[chain.length-1].version) {
-            const manifestcompressed = tlvget(tlv,readblobkey(3))
-            if (!manifestcompressed) throw new Error(`blob v${file.version}: missing manifest`)
-            const innertlv = await parsecompressedblob(manifestcompressed)
-            const manifestbytes = tlvget(innertlv,readblobkey(0))
-            manifest = parsemanifest(manifestbytes)
+async function maplimit(items,limit,fn) {
+    const out = new Array(items.length)
+    let i = 0
+    async function worker() {
+        while (i < items.length) {
+            const idx = i++
+            out[idx] = await fn(items[idx],idx)
         }
     }
+    await Promise.all(Array.from({length: Math.min(limit,items.length)},worker))
+    return out
+}
 
-    return {fileids,manifest}
+// steam2 stores versions as deltas: a file unchanged since an old version
+// still points at that old version's dat, so the complete fileid->location
+// table for version V is the merge of every blob's checksum table from 0..V
+// (later overrides earlier). fetched in parallel since the blobs are tiny.
+export async function loadfileids(base,depot,chain,onprogress) {
+    let done = 0
+    const tlvs = await maplimit(chain,24,async (file) => {
+        const tlv = await loadblobtlv(base,depot,file)
+        onprogress?.(++done,chain.length)
+        return {version: file.version,tlv}
+    })
+    tlvs.sort((a,b) => a.version-b.version)
+
+    const fileids = new Map()
+    for (const {version,tlv} of tlvs) {
+        const csumbytes = tlvget(tlv,readblobkey(4))
+        if (!csumbytes) throw new Error(`blob v${version}: missing checksum table`)
+        const blockfileids = parsechecksumtable(csumbytes)
+        for (const [fid,info] of blockfileids) fileids.set(fid,{...info,version})
+    }
+    return fileids
 }
 
 // datcache: url -> Promise<Uint8Array> whole-dat cache is wasteful for

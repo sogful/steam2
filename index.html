@@ -11,12 +11,13 @@
 
 <header class="topbar">
     <h1>steam2 browser</h1>
-    <input class="search-input" type="text" placeholder="search by game name or depot id...">
-    <div class="status-line">starting...</div>
+    <input class="search-input" type="text" placeholder="search by game name or depot id..." disabled>
 </header>
 
 <main>
-    <div class="depot-list"></div>
+    <div class="depot-list">
+        <div class="list-loading">loading...</div>
+    </div>
 
     <aside class="sidebar">
         <div class="sidebar-scroll">

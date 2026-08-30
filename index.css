@@ -139,6 +139,15 @@ main {
     padding: 16px;
 }
 
+.list-loading {
+    grid-column: 1 / -1;
+    padding: 80px 20px;
+    text-align: center;
+    color: #56707f;
+    font-weight: 300;
+    font-size: 1.1em;
+}
+
 /*//////////////////////////////////////////////////////////////////////*/
 /* game cards */
 
@@ -192,15 +201,9 @@ main {
 
 .card-cap-fallback {
     flex-shrink: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
     width: 48px;
     height: 100%;
     background: linear-gradient(160deg,#2a475e 0%,#1a2a38 100%);
-    color: #67c1f5;
-    font-size: 1.4em;
-    font-weight: 700;
     z-index: 1;
 }
 
@@ -258,7 +261,11 @@ main {
 }
 
 .sidebar-empty {
-    padding: 40px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+    padding: 20px;
     text-align: center;
     color: #56707f;
     font-weight: 300;
