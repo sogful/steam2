@@ -70,15 +70,14 @@ body {
     flex-shrink: 0;
     display: flex;
     align-items: center;
-    gap: 20px; padding: 12px 24px;
+    gap: 20px; padding: 12px 16px;
     background: linear-gradient(180deg,#1a2332 0%,#171a21 100%);
     border-bottom: 1px solid #000000;
 }
 
 .topbar h1 {
-    margin: 0;
+    margin: 0; letter-spacing: 0.03em;
     font-size: 1.25em; font-weight: 700;
-    letter-spacing: 0.03em;
     color: #ffffff;
 }
 
@@ -311,11 +310,6 @@ main {
     text-decoration: none;
 }
 .detaillink:hover {background: linear-gradient(90deg,#3a6a8c 0%,#2a4d66 100%); color: #ffffff}
-.detaillink.disabled {
-    color: #5a6a76;
-    opacity: 0.5;
-    pointer-events: none;
-}
 
 .detailsubtitles {
     display: flex;

@@ -20,6 +20,7 @@ async function deflateraw(bytes) {
 }
 
 const encoder = new TextEncoder()
+const precompressed = /\.(jpe?g|png|gif|webp|ogg|mp3|mp4|m4a|wm[av]|avi|mov|flv|mkv|flac|zip|gz|7z|rar|xz|bz2|jar|cab|bik|mo3|xm|it|s3m|woff2?|ttc|dds|ktx|crn|pk3|vpk|gcf|ncf)$/i
 
 function dosdatetime(date) {
     const d = date || new Date()
@@ -45,9 +46,12 @@ export function createzip(writer) {
             const nameBytes = encoder.encode(name)
             const crc = crc32(bytes)
             const {time,day} = dosdatetime(date)
-            let method = 8
-            let data = await deflateraw(bytes)
-            if (data.length >= bytes.length) { method = 0; data = bytes }
+
+            let method = 0, data = bytes
+            if (bytes.length >= 64 && !precompressed.test(name)) {
+                const deflated = await deflateraw(bytes)
+                if (deflated.length < bytes.length) { method = 8; data = deflated }
+            }
 
             const local = new DataView(new ArrayBuffer(30))
             local.setUint32(0,0x04034b50,true)

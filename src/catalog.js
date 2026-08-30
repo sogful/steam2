@@ -3,6 +3,7 @@ let keyspromise = null
 let groupappidspromise = null
 let datespromise = null
 let platformspromise = null
+let communitypromise = null
 
 /*//////////////////////////////////////////////////////////////////////*/
 
@@ -25,6 +26,10 @@ export function loadgroupappids() {
 export function loadplatforms() {
     if (!platformspromise) platformspromise = fetch("assets/static/depot-platforms.json").then(r => r.ok ? r.json() : {}).catch(() => ({}))
     return platformspromise
+}
+export function loadcommunity() {
+    if (!communitypromise) communitypromise = fetch("assets/static/depot-community.json").then(r => r.ok ? r.json() : {}).catch(() => ({}))
+    return communitypromise
 }
 
 /*//////////////////////////////////////////////////////////////////////*/

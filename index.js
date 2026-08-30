@@ -1,6 +1,6 @@
 import {
     loadcatalog, loadkeys, loadgroupappids,
-    loaddates, loadplatforms, buildapps, searchapps,
+    loaddates, loadplatforms, loadcommunity, buildapps, searchapps,
     resolvablevisions, resolvechain, isreset, blobrevisions} from "./src/catalog.js"
 import {
     loadmanifest, loadfileids, resolvechainsmart,
@@ -23,8 +23,8 @@ const els = {
     progressCancel: document.querySelector(".progresscancel"),
 }
 
-let catalog = null, keys = null, 
-    images = null, apps = null, dates = null
+let catalog = null, keys = null,
+    images = null, apps = null, dates = null, community = null
 let activecard = null
 
 /*//////////////////////////////////////////////////////////////////////*/
@@ -43,8 +43,8 @@ function getfileids(depot,chain,signal) {
 }
 
 async function boot() {
-    const [c,k,g,d,pl,i] = await Promise.all([loadcatalog(),loadkeys(),loadgroupappids(),loaddates(),loadplatforms(),loadimages()])
-    catalog = c; keys = k; dates = d; images = i
+    const [c,k,g,d,pl,cm,i] = await Promise.all([loadcatalog(),loadkeys(),loadgroupappids(),loaddates(),loadplatforms(),loadcommunity(),loadimages()])
+    catalog = c; keys = k; dates = d; images = i; community = cm
     apps = buildapps(catalog,g,pl)
     els.search.disabled = false
     renderlist("")
@@ -214,15 +214,6 @@ function openapp(app,initial) {
 
     const links = document.createElement("div")
     links.className = "detaillinks"
-    if (app.appid != null) {
-        links.innerHTML =
-            `<a class="detaillink" href="https://store.steampowered.com/app/${app.appid}" target="_blank" rel="noopener">Open on web</a>` +
-            `<a class="detaillink" href="steam://store/${app.appid}">Open in client</a>`
-    } else {
-        links.innerHTML =
-            `<span class="detaillink disabled">Open on web</span>` +
-            `<span class="detaillink disabled">Open in client</span>`
-    }
     head.appendChild(links)
     els.content.appendChild(head)
 
@@ -275,6 +266,7 @@ function openapp(app,initial) {
     }
 
     depotselect.addEventListener("change",() => {
+        renderlinks(links,app,depotselect.value)
         const opts = fillversions(depotselect.value)
         if (opts.length) loadversion(depotselect.value,versionselect.value,body)
         else shownoversions(body)
@@ -283,17 +275,31 @@ function openapp(app,initial) {
 
     let startdepot = app.depots[0]
     if (initial && app.depots.includes(initial.depot)) { startdepot = initial.depot; depotselect.value = startdepot }
+    renderlinks(links,app,startdepot)
     const opts = fillversions(startdepot)
     if (initial && initial.rev && opts.some(o => o.value === initial.rev)) versionselect.value = initial.rev
     if (opts.length) loadversion(startdepot,versionselect.value,body)
     else shownoversions(body)
 }
 
+function storelinks(appid) {
+    return `<a class="detaillink" href="https://store.steampowered.com/app/${appid}" target="_blank" rel="noopener">Steam store</a>` +
+           `<a class="detaillink" href="steam://store/${appid}">Open in client</a>`
+}
+
+function renderlinks(container,app,depot) {
+    if (app.appid != null) { container.innerHTML = storelinks(app.appid); return }
+    const c = community[depot]
+    if (typeof c === "number") container.innerHTML = storelinks(c)
+    else if (c === "hub") container.innerHTML = `<a class="detaillink" href="https://steamcommunity.com/app/${depot}" target="_blank" rel="noopener">Steam community</a>`
+    else container.innerHTML = ""
+}
+
 function shownoversions(body) {
     body.innerHTML = ""
     const warn = document.createElement("p")
     warn.className = "depotsummary"
-    warn.textContent = "No complete version chain for this depot (it likely had a valve reset, which needs --blobcrc handling the browser doesn't do)"
+    warn.textContent = "No complete version chain for this depot (it likely had a reset...)"
     body.appendChild(warn)
 }
 
