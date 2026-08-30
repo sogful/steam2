@@ -3,22 +3,34 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>steam2 archive browser</title>
+<title>steam2 browser</title>
 <link rel="stylesheet" href="index.css">
 </head>
 <body>
 
 <header class="topbar">
-    <h1>steam2 archive browser</h1>
-    <div class="topbar-controls">
-        <input class="search-input" type="text" placeholder="search depot id or name...">
-    </div>
+    <h1>steam2 browser</h1>
+    <input class="search-input" type="text" placeholder="search by game name or depot id...">
     <div class="status-line">starting...</div>
 </header>
 
 <main>
     <div class="depot-list"></div>
-    <aside class="detail-panel hidden"></aside>
+
+    <aside class="sidebar">
+        <div class="sidebar-scroll">
+            <div class="sidebar-empty">select a game from the list</div>
+            <div class="sidebar-content" hidden></div>
+        </div>
+        <div class="progress" hidden>
+            <div class="progress-head">
+                <span class="progress-label"></span>
+                <button class="progress-cancel" title="cancel">&times;</button>
+            </div>
+            <div class="progress-track"><div class="progress-fill"></div></div>
+            <div class="progress-sub"></div>
+        </div>
+    </aside>
 </main>
 
 <script type="module" src="index.js"></script>

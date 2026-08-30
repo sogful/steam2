@@ -10,6 +10,22 @@ import { parsemanifest } from "./manifest.js"
 import { decodechunk } from "./decode.js"
 import { bloburl, daturl, fetchwhole, fetchrange } from "../fetcher.js"
 
+async function decodefrombuffer(datbuf,fileinfo,roundkeys) {
+    const parts = []
+    let cur = fileinfo.offset
+    for (const block of fileinfo.blocks) {
+        if (block.compressedsize === 0) continue
+        const chunk = datbuf.subarray(cur,cur+block.compressedsize)
+        cur += block.compressedsize
+        parts.push(await decodechunk(chunk,fileinfo.filemode,roundkeys))
+    }
+    const size = parts.reduce((a,p) => a+p.length,0)
+    const out = new Uint8Array(size)
+    let off = 0
+    for (const p of parts) { out.set(p,off); off += p.length }
+    return out
+}
+
 async function loadblobtlv(base,depot,file) {
     const bytes = await fetchwhole(bloburl(base,depot,file))
     return parsetlv(bytes)
@@ -68,4 +84,33 @@ export async function extractfile(base,depot,chain,fileinfo,roundkeys) {
     let off = 0
     for (const p of parts) { out.set(p,off); off += p.length }
     return out
+}
+
+// extract every file in a manifest. rather than range-fetch per file (one
+// request each), fetch each needed dat once (files can live in different
+// version dats due to deltas) and decode all files out of memory. calls
+// onfile(index,total,path,bytes) as each file is decoded.
+export async function extractall(base,depot,chain,fileids,manifest,roundkeys,onfile,onstatus) {
+    const files = manifest.files.filter(f => {
+        const info = fileids.get(f.fileid)
+        return info && info.blocks.length > 0
+    })
+
+    const neededversions = new Set()
+    for (const f of files) neededversions.add(fileids.get(f.fileid).version)
+
+    const dats = new Map()
+    for (const v of neededversions) {
+        const datfile = chain.find(c => c.version === v)
+        onstatus?.(`downloading depot ${depot} data (v${v})`)
+        dats.set(v,await fetchwhole(daturl(base,depot,datfile)))
+    }
+
+    let i = 0
+    for (const f of files) {
+        const info = fileids.get(f.fileid)
+        if ((info.filemode === 2 || info.filemode === 3) && !roundkeys) { i++; continue }
+        const bytes = await decodefrombuffer(dats.get(info.version),info,roundkeys)
+        await onfile(++i,files.length,f.path,bytes)
+    }
 }

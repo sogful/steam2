@@ -6,6 +6,7 @@
 let catalogpromise = null
 let keyspromise = null
 let groupappidspromise = null
+let datespromise = null
 
 export function loadcatalog() {
     if (!catalogpromise) catalogpromise = fetch("assets/static/depot-catalog.json").then(r => r.json())
@@ -15,6 +16,12 @@ export function loadcatalog() {
 export function loadkeys() {
     if (!keyspromise) keyspromise = fetch("assets/static/depot-keys.json").then(r => r.json())
     return keyspromise
+}
+
+// depot id -> {version: "YYYY-MM-DD"} real steam2 publish dates (build/resolve-dates.mjs)
+export function loaddates() {
+    if (!datespromise) datespromise = fetch("assets/static/depot-dates.json").then(r => r.ok ? r.json() : {}).catch(() => ({}))
+    return datespromise
 }
 
 // label -> real steam appid, for the ~1,500 label groups we could resolve
