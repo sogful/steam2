@@ -1,3 +1,5 @@
+import {cacheget, cacheput} from "./cache.js"
+
 export function bloburl(base,depot,file) {
     return `${base}/blobs/${depot}_${file.version}_${file.blob[0]}_${file.blob[1]}.blob`
 }
@@ -14,9 +16,17 @@ export async function headsize(url,signal) {
 
 export async function fetchwhole(url,opts = {}) {
     const {signal,onbytes} = opts
+
+    const cached = await cacheget(url)
+    if (cached) { onbytes?.(cached.length,cached.length); return cached }
+
     const res = await fetch(url,{signal})
     if (!res.ok) throw new Error(`fetch failed: ${res.status} ${url}`)
-    if (!onbytes || !res.body) return new Uint8Array(await res.arrayBuffer())
+    if (!onbytes || !res.body) {
+        const bytes = new Uint8Array(await res.arrayBuffer())
+        cacheput(url,bytes)
+        return bytes
+    }
 
     const total = Number(res.headers.get("content-length")) || 0
     const reader = res.body.getReader()
@@ -32,6 +42,7 @@ export async function fetchwhole(url,opts = {}) {
     const out = new Uint8Array(received)
     let off = 0
     for (const c of chunks) { out.set(c,off); off += c.length }
+    cacheput(url,out)
     return out
 }
 

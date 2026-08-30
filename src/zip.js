@@ -1,3 +1,12 @@
+// tiny zip writer - bundles extracted depot files into one download. deflate
+// via the browser's CompressionStream (no library), crc32 by hand.
+//
+// works two ways: pass a `writer` ({write(bytes)}) and entries stream straight
+// to it (used to write to disk via the File System Access API, so multi-gb
+// depots never sit in memory); pass nothing and it buffers, and finish()
+// hands back a Blob. either way stays under the 4gb zip64 boundary - we throw
+// rather than silently corrupt if a bundle would cross it.
+
 const crctable = (() => {
     const t = new Uint32Array(256)
     for (let n=0; n<256; n++) {
@@ -28,12 +37,16 @@ function dosdatetime(date) {
     return {time,day}
 }
 
-export function createzip() {
-    const files = [] // {nameBytes, crc, compsize, size, offset, method, time, day, data}
-    const parts = []
+export function createzip(writer) {
+    const buffered = writer ? null : []
+    const files = []
     let offset = 0
 
-    function push(bytes) { parts.push(bytes); offset += bytes.length }
+    async function push(bytes) {
+        if (writer) await writer.write(bytes)
+        else buffered.push(bytes)
+        offset += bytes.length
+    }
 
     return {
         async add(name,bytes,date) {
@@ -59,13 +72,13 @@ export function createzip() {
             local.setUint16(28,0,true)
 
             const entryoffset = offset
-            push(new Uint8Array(local.buffer))
-            push(nameBytes)
-            push(data)
+            await push(new Uint8Array(local.buffer))
+            await push(nameBytes)
+            await push(data)
             files.push({nameBytes,crc,compsize: data.length,size: bytes.length,offset: entryoffset,method,time,day})
         },
 
-        finish() {
+        async finish() {
             const centralstart = offset
             for (const f of files) {
                 const c = new DataView(new ArrayBuffer(46))
@@ -81,8 +94,8 @@ export function createzip() {
                 c.setUint32(24,f.size,true)
                 c.setUint16(28,f.nameBytes.length,true)
                 c.setUint32(42,f.offset,true)
-                push(new Uint8Array(c.buffer))
-                push(f.nameBytes)
+                await push(new Uint8Array(c.buffer))
+                await push(f.nameBytes)
             }
             const centralsize = offset - centralstart
 
@@ -92,9 +105,9 @@ export function createzip() {
             end.setUint16(10,files.length,true)
             end.setUint32(12,centralsize,true)
             end.setUint32(16,centralstart,true)
-            push(new Uint8Array(end.buffer))
+            await push(new Uint8Array(end.buffer))
 
-            return new Blob(parts,{type: "application/zip"})
+            return writer ? null : new Blob(buffered,{type: "application/zip"})
         },
     }
 }

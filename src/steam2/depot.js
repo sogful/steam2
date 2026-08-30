@@ -105,9 +105,12 @@ export async function extractfile(base,depot,chain,fileinfo,roundkeys,opts = {})
 
 /*//////////////////////////////////////////////////////////////////////*/
 
-export async function extractall(base,depot,chain,fileids,manifest,roundkeys,onfile,opts = {}) {
+// extract a given set of manifest files (whole depot or one folder) - fetches
+// each needed dat once and decodes from memory, reporting download bytes then
+// per-file progress via onfile(index,total,path,bytes).
+export async function extractfiles(base,depot,chain,fileids,wantfiles,roundkeys,onfile,opts = {}) {
     const {signal,ondownload} = opts
-    const files = manifest.files.filter(f => {
+    const files = wantfiles.filter(f => {
         const info = fileids.get(f.fileid)
         return info && info.blocks.length > 0
     })

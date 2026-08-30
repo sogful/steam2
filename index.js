@@ -330,7 +330,7 @@ function rendertree(node,depot,chain,roundkeys,depth) {
             `<span class="treeleft"><span class="treecaret">&#9654;</span>` +
             `<span class="treefoldername">${escapehtml(fname)}</span></span>` +
             `<span class="treefilesize">${formatbytes(child.size)}</span>` +
-            `<span class="treefoldercount">${child.count}</span>`
+            `<span class="treefoldercount${child.count > 999 ? " wide" : ""}">${child.count}</span>`
         details.appendChild(summary)
         let rendered = false
         const render = () => {
