@@ -13,3 +13,4 @@ see /assets/staic!
 - `depot-dates.json` - rough publish dates (from steam2.download's blobs_dates.txt)
 - `group-appids.json` - steam appids per game
 - `steam-images.json` - which appids have art
+- `depot-platforms.json` - platform per depot

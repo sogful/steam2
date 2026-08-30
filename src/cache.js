@@ -1,14 +1,6 @@
-// indexeddb byte cache for whole-object fetches (blobs + dats). browsing a
-// depot re-reads the same small blobs constantly and re-downloads dats on
-// every extract, so caching them makes repeat use instant and offline-ish.
-//
-// lru-evicted under a size budget; oversized objects (a multi-gb dat) are
-// passed through uncached rather than blowing the quota. everything is
-// best-effort - any idb error just falls back to a plain network fetch.
-
 const DBNAME = "steam2cache"
 const STORE = "objects"
-const BUDGET = 800 * 1024 * 1024   // ~800 MB total
+const BUDGET = 800 * 1024 * 1024   // ~800mb total
 const MAXOBJECT = 320 * 1024 * 1024 // don't cache anything bigger than this
 
 let dbpromise = null
@@ -32,7 +24,7 @@ function tx(mode) {
     return db().then(d => d && d.transaction(STORE,mode).objectStore(STORE))
 }
 function wrap(req) {
-    return new Promise((resolve,reject) => { req.onsuccess = () => resolve(req.result); req.onerror = () => reject(req.error) })
+    return new Promise((resolve,reject) => {req.onsuccess = () => resolve(req.result); req.onerror = () => reject(req.error)})
 }
 
 export async function cacheget(url) {
@@ -41,7 +33,7 @@ export async function cacheget(url) {
         if (!store) return null
         const rec = await wrap(store.get(url))
         if (!rec) return null
-        rec.ts = Date.now()          // lru touch
+        rec.ts = Date.now()
         store.put(rec)
         return new Uint8Array(rec.bytes)
     } catch { return null }

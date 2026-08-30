@@ -1,12 +1,3 @@
-// tiny zip writer - bundles extracted depot files into one download. deflate
-// via the browser's CompressionStream (no library), crc32 by hand.
-//
-// works two ways: pass a `writer` ({write(bytes)}) and entries stream straight
-// to it (used to write to disk via the File System Access API, so multi-gb
-// depots never sit in memory); pass nothing and it buffers, and finish()
-// hands back a Blob. either way stays under the 4gb zip64 boundary - we throw
-// rather than silently corrupt if a bundle would cross it.
-
 const crctable = (() => {
     const t = new Uint32Array(256)
     for (let n=0; n<256; n++) {

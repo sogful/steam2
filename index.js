@@ -48,8 +48,6 @@ async function boot() {
     apps = buildapps(catalog,g,pl)
     els.search.disabled = false
     renderlist("")
-
-    // open a deep-linked depot/revision if the url carries one (#d=..&r=..)
     const init = parsehash()
     if (init) {
         const app = appfordepot(init.depot)
@@ -57,8 +55,6 @@ async function boot() {
     }
 }
 
-// deep links: the url hash carries the selected depot + revision so a specific
-// view can be shared/bookmarked (replaceState so it doesn't spam history)
 function sethash(depot,rev) {
     history.replaceState(null,"",`#d=${depot}&r=${encodeURIComponent(rev)}`)
 }
@@ -252,9 +248,6 @@ function openapp(app,initial) {
     body.className = "depotbody"
     detail.appendChild(body)
 
-    // for a reset depot a bare version number is ambiguous, so list each blob
-    // revision (version + crc); otherwise list plain versions. option value is
-    // "v" or "v:crc" and is what buildchain/loadversion parse back.
     function fillversions(depot) {
         const entry = catalog[depot]
         versionselect.innerHTML = ""
@@ -288,7 +281,6 @@ function openapp(app,initial) {
     })
     versionselect.addEventListener("change",() => loadversion(depotselect.value,versionselect.value,body))
 
-    // honour a deep-linked depot/revision, else default to first depot + newest
     let startdepot = app.depots[0]
     if (initial && app.depots.includes(initial.depot)) { startdepot = initial.depot; depotselect.value = startdepot }
     const opts = fillversions(startdepot)
@@ -307,7 +299,6 @@ function shownoversions(body) {
 
 /*//////////////////////////////////////////////////////////////////////*/
 
-// rev is the version-select value: "v" (naive) or "v:crc" (a reset lineage)
 function parserev(rev) {
     const i = String(rev).indexOf(":")
     return i < 0 ? {version: Number(rev),crc: null} : {version: Number(rev.slice(0,i)),crc: rev.slice(i+1)}
@@ -350,7 +341,6 @@ async function loadversion(depot,rev,body) {
     }
 }
 
-// all files under a tree node, flattened (for folder-level zip)
 function collectfiles(node) {
     const out = node.files.map(f => f.file)
     for (const child of node.folders.values()) out.push(...collectfiles(child))
@@ -386,8 +376,6 @@ function rendertree(node,depot,chain,roundkeys,depth,prefix) {
         const details = document.createElement("details")
         details.className = "treefolder"
         const summary = document.createElement("summary")
-        // the count and a hover-revealed folder download share one 22px slot,
-        // so the size column still lines up with the file rows
         summary.innerHTML =
             `<span class="treeleft"><span class="treecaret">&#9654;</span>` +
             `<span class="treefoldername">${escapehtml(fname)}</span></span>` +
@@ -463,18 +451,12 @@ async function downloadfile(depot,chain,f,roundkeys,btn) {
     }
 }
 
-// zip a set of files (whole depot or one folder). streams straight to disk
-// via the File System Access API when available (so multi-gb bundles never
-// sit in memory), otherwise buffers and hands back a blob. striplen trims a
-// folder prefix off the entry names for folder downloads.
 async function zipfiles(depot,chain,files,roundkeys,filename,btn,striplen) {
     btn.disabled = true
     cancelflag = false
     activeabort = new AbortController()
     let writer = null, stream = null
     try {
-        // pick the save location first, while we still have the click's user
-        // activation (it's lost after the first await)
         if (window.showSaveFilePicker) {
             let handle
             try {
@@ -561,10 +543,14 @@ els.progressCancel.addEventListener("click",() => {
 function savefile(blob,name) {
     const url = URL.createObjectURL(blob)
     const a = document.createElement("a")
+
     a.href = url
     a.download = name
+    a.style.display = "none"
+    document.body.appendChild(a)
     a.click()
-    setTimeout(() => URL.revokeObjectURL(url),4000)
+
+    setTimeout(() => {a.remove(); URL.revokeObjectURL(url)},4000)
 }
 
 function formatbytes(n) {
