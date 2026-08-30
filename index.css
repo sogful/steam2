@@ -226,24 +226,36 @@ main {
     background: #16202d;
     border-left: 1px solid #000000;
 }
+/* holds the empty state or the game detail; itself doesn't scroll - only the
+   file tree inside it does (see .tree), so the header/dropdowns/summary stay
+   pinned while the file list scrolls under them */
 .sidebarscroll {
     flex: 1; min-height: 0;
-    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
 }
 .sidebarempty {
+    flex: 1;
     display: flex;
     align-items: center;
     justify-content: center;
-    height: 100%;
     padding: 20px;
     text-align: center;
     color: #56707f;
     font-weight: 300;
 }
+.sidebarcontent {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+}
 
 /*//////////////////////////////////////////////////////////////////////*/
 
 .detailhero {
+    flex-shrink: 0;
     position: relative;
     height: 150px;
     background: linear-gradient(160deg,#2a475e 0%,#1a2a38 100%);
@@ -259,6 +271,7 @@ main {
 }
 
 .detailhead {
+    flex-shrink: 0;
     padding: 0 14px 0;
     margin-top: -42px;
     position: relative;
@@ -310,12 +323,26 @@ main {
     text-overflow: ellipsis;
 }
 
-.depotdetail {padding: 10px 14px 14px}
+.depotdetail {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    padding: 10px 14px 14px;
+}
 
 select, button {font: inherit}
 .selectors {
+    flex-shrink: 0;
     display: flex; gap: 8px;
     margin-bottom: 10px;
+}
+
+.depotbody {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
 }
 
 .selectors select {
@@ -335,6 +362,7 @@ select, button {font: inherit}
 }
 
 .depotsummary-row {
+    flex-shrink: 0;
     display: flex;
     align-items: center;
     gap: 10px;
@@ -366,11 +394,16 @@ select, button {font: inherit}
 
 /*//////////////////////////////////////////////////////////////////////*/
 
-.tree {font-size: 0.82em}
+.tree {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    font-size: 0.82em;
+}
 .treefolder > summary {
     display: flex;
     align-items: center;
-    gap: 5px;
+    gap: 8px;
     padding: 4px 6px;
     cursor: pointer;
     list-style: none;
@@ -381,7 +414,16 @@ select, button {font: inherit}
 .treefolder > summary::-webkit-details-marker {display: none}
 .treefolder > summary:hover {background: #1e2a38}
 
+.treeleft {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex: 1;
+    min-width: 0;
+}
+
 .treecaret {
+    flex-shrink: 0;
     width: 8px;
     color: #67c1f5;
     font-size: 0.9em;
@@ -391,13 +433,24 @@ select, button {font: inherit}
 .treefolder[open] > summary .treecaret {transform: rotate(90deg)}
 .treefoldername {
     flex: 1;
+    min-width: 0;
     font-weight: 500;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
 }
 
-.treefoldermeta {color: #66727d; font-weight: 300; font-size: 0.9em}
+/* trailing slot the same 22px as the file download button, so a folder's
+   file-count sits directly under the download-button column and the size
+   column lines up for files and folders alike */
+.treefoldercount {
+    flex-shrink: 0;
+    width: 22px;
+    text-align: right;
+    color: #66727d;
+    font-weight: 300;
+    font-size: 0.9em;
+}
 
 .treechildren {
     margin-left: 10px;
@@ -424,6 +477,7 @@ select, button {font: inherit}
 .treefilesize {
     color: #66727d; flex-shrink: 0;
     font-weight: 300; font-size: 0.9em;
+    text-align: right;
 }
 
 .treefiledl {

@@ -317,10 +317,14 @@ function rendertree(node,depot,chain,roundkeys,depth) {
         const details = document.createElement("details")
         details.className = "treefolder"
         const summary = document.createElement("summary")
+        // left (caret + name) grows; size + count sit in the same two trailing
+        // slots as a file row's size + download button, so the size column
+        // lines up between files and folders
         summary.innerHTML =
-            `<span class="treecaret">&#9654;</span>` +
-            `<span class="treefoldername">${escapehtml(fname)}</span>` +
-            `<span class="treefoldermeta">${child.count} &middot; ${formatbytes(child.size)}</span>`
+            `<span class="treeleft"><span class="treecaret">&#9654;</span>` +
+            `<span class="treefoldername">${escapehtml(fname)}</span></span>` +
+            `<span class="treefilesize">${formatbytes(child.size)}</span>` +
+            `<span class="treefoldercount">${child.count}</span>`
         details.appendChild(summary)
         let rendered = false
         const render = () => {
@@ -342,7 +346,7 @@ function rendertree(node,depot,chain,roundkeys,depth) {
         sz.textContent = formatbytes(file.size)
         const btn = document.createElement("button")
         btn.className = "treefiledl"
-        btn.title = "download"
+        btn.title = "Download"
         btn.innerHTML = dlicon
         btn.addEventListener("click",() => downloadfile(depot,chain,file,roundkeys,btn))
         row.append(n,sz,btn)
