@@ -29,6 +29,44 @@ async function loadblobtlv(base,depot,file,signal) {
 
 /*//////////////////////////////////////////////////////////////////////*/
 
+function readu32(bytes) { return new DataView(bytes.buffer,bytes.byteOffset,4).getUint32(0,true) }
+function readu64(bytes) { return Number(new DataView(bytes.buffer,bytes.byteOffset,8).getBigUint64(0,true)) }
+
+async function matchdat(base,depot,version,cands,datsize) {
+    if (cands.length === 1) return cands[0]
+    for (const c of cands) {
+        const sz = await headsize(daturl(base,depot,{version,dat: c}),null).catch(() => -1)
+        if (sz === datsize) return c
+    }
+    throw new Error(`reset chain: no dat v${version} of size ${datsize}`)
+}
+
+// build the correct blob/dat chain for a depot that had a reset, by walking
+// the parent-crc pointer each blob stores (key 12), matching each version's
+// dat by the size the blob records (key 13). mirrors find_wanted_files_smart
+// in the extractor. topcrc picks which lineage to follow at the newest version.
+export async function resolvechainsmart(base,depot,entry,topversion,topcrc) {
+    const chain = []
+    let version = topversion, crc = topcrc
+    while (true) {
+        const blobcand = (entry.blobs[String(version)] || []).find(b => b[0] === crc)
+        if (!blobcand) throw new Error(`reset chain: no blob v${version} crc ${crc}`)
+        const tlv = await loadblobtlv(base,depot,{version,blob: blobcand})
+
+        const fmt = readu32(tlvget(tlv,readblobkey(0)))
+        const dsbytes = tlvget(tlv,readblobkey(13))
+        const datsize = fmt === 4 ? readu64(dsbytes) : readu32(dsbytes)
+        const dat = await matchdat(base,depot,version,entry.dats[String(version)] || [],datsize)
+        chain.push({version,blob: blobcand,dat})
+
+        if (version === 0) break
+        crc = readu32(tlvget(tlv,readblobkey(12))).toString(16).padStart(8,"0")
+        version -= 1
+    }
+    chain.reverse()
+    return chain
+}
+
 export async function loadmanifest(base,depot,chain) {
     const last = chain[chain.length-1]
     const tlv = await loadblobtlv(base,depot,last)

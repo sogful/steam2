@@ -1,10 +1,10 @@
 import {
     loadcatalog, loadkeys, loadgroupappids,
     loaddates, loadplatforms, buildapps, searchapps,
-    resolvablevisions, resolvechain} from "./src/catalog.js"
+    resolvablevisions, resolvechain, isreset, blobrevisions} from "./src/catalog.js"
 import {
-    loadmanifest, loadfileids, 
-    extractfile, extractall} from "./src/steam2/depot.js"
+    loadmanifest, loadfileids, resolvechainsmart,
+    extractfile, extractfiles} from "./src/steam2/depot.js"
 import {hexkeytoroundkeys} from "./src/steam2/decode.js"
 import {createzip} from "./src/zip.js"
 
@@ -48,6 +48,30 @@ async function boot() {
     apps = buildapps(catalog,g,pl)
     els.search.disabled = false
     renderlist("")
+
+    // open a deep-linked depot/revision if the url carries one (#d=..&r=..)
+    const init = parsehash()
+    if (init) {
+        const app = appfordepot(init.depot)
+        if (app) openapp(app,init)
+    }
+}
+
+// deep links: the url hash carries the selected depot + revision so a specific
+// view can be shared/bookmarked (replaceState so it doesn't spam history)
+function sethash(depot,rev) {
+    history.replaceState(null,"",`#d=${depot}&r=${encodeURIComponent(rev)}`)
+}
+function parsehash() {
+    const h = location.hash.replace(/^#/,"")
+    if (!h) return null
+    const params = new URLSearchParams(h)
+    const d = params.get("d")
+    return d ? {depot: d,rev: params.get("r") || null} : null
+}
+function appfordepot(depot) {
+    for (const key of Object.keys(apps)) if (apps[key].depots.includes(depot)) return {key,...apps[key]}
+    return null
 }
 
 function loadimages() {
@@ -157,7 +181,7 @@ els.search.addEventListener("input",() => renderlist(els.search.value))
 
 /*//////////////////////////////////////////////////////////////////////*/
 
-function openapp(app) {
+function openapp(app,initial) {
     els.empty.hidden = true
     els.content.hidden = false
     els.content.innerHTML = ""
@@ -228,30 +252,48 @@ function openapp(app) {
     body.className = "depotbody"
     detail.appendChild(body)
 
+    // for a reset depot a bare version number is ambiguous, so list each blob
+    // revision (version + crc); otherwise list plain versions. option value is
+    // "v" or "v:crc" and is what buildchain/loadversion parse back.
     function fillversions(depot) {
-        const versions = resolvablevisions(catalog[depot])
+        const entry = catalog[depot]
         versionselect.innerHTML = ""
-        for (const v of versions) {
-            const opt = document.createElement("option")
-            opt.value = v
-            const d = dates[depot]?.[v]
-            opt.textContent = `version ${v}${d ? " - "+d : ""}`
-            versionselect.appendChild(opt)
+        const opts = []
+        if (isreset(entry)) {
+            for (const r of blobrevisions(entry)) {
+                const d = dates[depot]?.[r.version]
+                opts.push({value: `${r.version}:${r.crc}`,text: `v${r.version} · ${r.crc}${d ? " · "+d : ""}`})
+            }
+        } else {
+            for (const v of resolvablevisions(entry)) {
+                const d = dates[depot]?.[v]
+                opts.push({value: `${v}`,text: `version ${v}${d ? " - "+d : ""}`})
+            }
         }
-        versionselect.disabled = versions.length <= 1
-        if (versions.length) versionselect.value = versions[versions.length-1]
-        return versions
+        for (const o of opts) {
+            const el = document.createElement("option")
+            el.value = o.value
+            el.textContent = o.text
+            versionselect.appendChild(el)
+        }
+        versionselect.disabled = opts.length <= 1
+        if (opts.length) versionselect.value = opts[opts.length-1].value
+        return opts
     }
 
     depotselect.addEventListener("change",() => {
-        const versions = fillversions(depotselect.value)
-        if (versions.length) loadversion(depotselect.value,Number(versionselect.value),body)
+        const opts = fillversions(depotselect.value)
+        if (opts.length) loadversion(depotselect.value,versionselect.value,body)
         else shownoversions(body)
     })
-    versionselect.addEventListener("change",() => loadversion(depotselect.value,Number(versionselect.value),body))
+    versionselect.addEventListener("change",() => loadversion(depotselect.value,versionselect.value,body))
 
-    const versions = fillversions(app.depots[0])
-    if (versions.length) loadversion(app.depots[0],versions[versions.length-1],body)
+    // honour a deep-linked depot/revision, else default to first depot + newest
+    let startdepot = app.depots[0]
+    if (initial && app.depots.includes(initial.depot)) { startdepot = initial.depot; depotselect.value = startdepot }
+    const opts = fillversions(startdepot)
+    if (initial && initial.rev && opts.some(o => o.value === initial.rev)) versionselect.value = initial.rev
+    if (opts.length) loadversion(startdepot,versionselect.value,body)
     else shownoversions(body)
 }
 
@@ -265,11 +307,21 @@ function shownoversions(body) {
 
 /*//////////////////////////////////////////////////////////////////////*/
 
-async function loadversion(depot,version,body) {
+// rev is the version-select value: "v" (naive) or "v:crc" (a reset lineage)
+function parserev(rev) {
+    const i = String(rev).indexOf(":")
+    return i < 0 ? {version: Number(rev),crc: null} : {version: Number(rev.slice(0,i)),crc: rev.slice(i+1)}
+}
+
+async function loadversion(depot,rev,body) {
     body.innerHTML = `<p class="depotsummary">Loading files...</p>`
+    const {version,crc} = parserev(rev)
+    sethash(depot,rev)
     try {
-        const chain = resolvechain(catalog[depot],version)
-        startprogress(`loading depot ${depot} v${version}`,true)
+        startprogress(`Loading depot ${depot} v${version}`,true)
+        const chain = crc
+            ? await resolvechainsmart(proxybase(),depot,catalog[depot],version,crc)
+            : resolvechain(catalog[depot],version)
         const manifest = await loadmanifest(proxybase(),depot,chain)
         endprogress()
 
@@ -286,16 +338,23 @@ async function loadversion(depot,version,body) {
         const dlall = document.createElement("button")
         dlall.className = "btn"
         dlall.textContent = "Download .zip"
-        dlall.addEventListener("click",() => downloadall(depot,chain,manifest,roundkeys,dlall))
+        dlall.addEventListener("click",() => zipfiles(depot,chain,manifest.files,roundkeys,`depot_${depot}_v${version}.zip`,dlall,0))
         row.append(summary,dlall)
         body.appendChild(row)
 
         const tree = buildtree(manifest.files)
-        body.appendChild(rendertree(tree,depot,chain,roundkeys,0))
+        body.appendChild(rendertree(tree,depot,chain,roundkeys,0,""))
     } catch (err) {
         endprogress()
         body.innerHTML = `<p class="depotsummary" style="color:#ff6b6b">Error?! ${escapehtml(err.message)}</p>`
     }
+}
+
+// all files under a tree node, flattened (for folder-level zip)
+function collectfiles(node) {
+    const out = node.files.map(f => f.file)
+    for (const child of node.folders.values()) out.push(...collectfiles(child))
+    return out
 }
 
 function buildtree(files) {
@@ -317,24 +376,33 @@ function buildtree(files) {
 
 const dlicon = `<svg viewBox="0 0 24 24"><path d="M12 16l-6-6h4V3h4v7h4l-6 6zm-8 3h16v2H4v-2z"/></svg>`
 
-function rendertree(node,depot,chain,roundkeys,depth) {
+function rendertree(node,depot,chain,roundkeys,depth,prefix) {
     const container = document.createElement("div")
     container.className = depth === 0 ? "tree" : "treechildren"
 
     for (const fname of [...node.folders.keys()].sort((a,b) => a.localeCompare(b))) {
         const child = node.folders.get(fname)
+        const childprefix = prefix + fname + "/"
         const details = document.createElement("details")
         details.className = "treefolder"
         const summary = document.createElement("summary")
+        // the count and a hover-revealed folder download share one 22px slot,
+        // so the size column still lines up with the file rows
         summary.innerHTML =
             `<span class="treeleft"><span class="treecaret">&#9654;</span>` +
             `<span class="treefoldername">${escapehtml(fname)}</span></span>` +
             `<span class="treefilesize">${formatbytes(child.size)}</span>` +
-            `<span class="treefoldercount${child.count > 999 ? " wide" : ""}">${child.count}</span>`
+            `<span class="treeslot"><span class="treefoldercount${child.count > 999 ? " wide" : ""}">${child.count}</span>` +
+            `<button class="treefolderdl" title="Download folder as .zip">${dlicon}</button></span>`
+        const dlbtn = summary.querySelector(".treefolderdl")
+        dlbtn.addEventListener("click",ev => {
+            ev.preventDefault(); ev.stopPropagation()
+            zipfiles(depot,chain,collectfiles(child),roundkeys,`${fname}.zip`,dlbtn,childprefix.length)
+        })
         details.appendChild(summary)
         let rendered = false
         const render = () => {
-            if (!rendered) { rendered = true; details.appendChild(rendertree(child,depot,chain,roundkeys,depth+1)) }
+            if (!rendered) { rendered = true; details.appendChild(rendertree(child,depot,chain,roundkeys,depth+1,childprefix)) }
         }
         details.addEventListener("toggle",() => { if (details.open) render() })
         if (details.open) render()
@@ -395,22 +463,38 @@ async function downloadfile(depot,chain,f,roundkeys,btn) {
     }
 }
 
-async function downloadall(depot,chain,manifest,roundkeys,btn) {
+// zip a set of files (whole depot or one folder). streams straight to disk
+// via the File System Access API when available (so multi-gb bundles never
+// sit in memory), otherwise buffers and hands back a blob. striplen trims a
+// folder prefix off the entry names for folder downloads.
+async function zipfiles(depot,chain,files,roundkeys,filename,btn,striplen) {
     btn.disabled = true
     cancelflag = false
     activeabort = new AbortController()
+    let writer = null, stream = null
     try {
-        startprogress(`Preparing depot ${depot}`,true)
+        // pick the save location first, while we still have the click's user
+        // activation (it's lost after the first await)
+        if (window.showSaveFilePicker) {
+            let handle
+            try {
+                handle = await window.showSaveFilePicker({suggestedName: filename,types: [{description: "Zip archive",accept: {"application/zip": [".zip"]}}]})
+            } catch (e) { if (e?.name === "AbortError") { btn.disabled = false; return } throw e }
+            stream = await handle.createWritable()
+            writer = {write: b => stream.write(b)}
+        }
+
+        startprogress(`Preparing ${filename}`,true)
         const fileids = await getfileids(depot,chain,activeabort.signal)
 
-        const zip = createzip()
+        const zip = createzip(writer)
         const versiondate = dates[depot]?.[chain[chain.length-1].version]
         const zipdate = versiondate ? new Date(versiondate+"T00:00:00Z") : new Date()
 
-        await extractall(proxybase(),depot,chain,fileids,manifest,roundkeys,
+        await extractfiles(proxybase(),depot,chain,fileids,files,roundkeys,
             async (i,n,path,bytes) => {
                 if (cancelflag) throw new CancelError()
-                await zip.add(path,bytes,zipdate)
+                await zip.add(path.slice(striplen),bytes,zipdate)
                 setprogress(i/n,`Zipping ${i}/${n}`,path)
             },
             {
@@ -419,9 +503,12 @@ async function downloadall(depot,chain,manifest,roundkeys,btn) {
             })
 
         setprogress(1,"Finalizing zip...","")
-        savefile(zip.finish(),`depot_${depot}_v${chain[chain.length-1].version}.zip`)
+        const blob = await zip.finish()
+        if (stream) await stream.close()
+        else savefile(blob,filename)
         endprogress()
     } catch (err) {
+        if (stream) { try { await stream.abort() } catch {} }
         if (iscancel(err)) endprogress()
         else showprogresserror(err.message)
     } finally {

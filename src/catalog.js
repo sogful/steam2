@@ -57,6 +57,27 @@ export function searchapps(apps,query) {
     return results
 }
 
+// a depot "reset" is when valve wiped and restarted it, leaving more than one
+// blob/dat lineage sharing version numbers. detected by any version carrying
+// more than one blob - those need the crc ancestry walk (resolvechainsmart),
+// not the naive 0..v pick.
+export function isreset(entry) {
+    for (const v in (entry.blobs || {})) if (entry.blobs[v].length > 1) return true
+    return false
+}
+
+// every individual blob revision (version + crc), for the version picker on a
+// reset depot where a plain version number is ambiguous
+export function blobrevisions(entry) {
+    const revs = []
+    for (const v of Object.keys(entry.blobs || {})) {
+        if (!entry.dats?.[v]) continue
+        for (const [crc,hash] of entry.blobs[v]) revs.push({version: Number(v),crc,hash})
+    }
+    revs.sort((a,b) => a.version-b.version || a.crc.localeCompare(b.crc))
+    return revs
+}
+
 export function resolvablevisions(entry) {
     const blobversions = Object.keys(entry.blobs || {}).map(Number)
     const datversions = new Set(Object.keys(entry.dats || {}).map(Number))

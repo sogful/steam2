@@ -14,6 +14,7 @@ const MAXOBJECT = 320 * 1024 * 1024 // don't cache anything bigger than this
 let dbpromise = null
 function db() {
     if (!dbpromise) {
+        if (typeof indexedDB === "undefined") { dbpromise = Promise.resolve(null); return dbpromise }
         dbpromise = new Promise((resolve,reject) => {
             const req = indexedDB.open(DBNAME,1)
             req.onupgradeneeded = () => {
