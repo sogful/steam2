@@ -214,12 +214,16 @@ main {
     font-weight: 500;
 }
 
-.platform {
-    padding: 0 6px;
-    border-radius: 8px;
-    background: rgba(103,193,245,0.15);
-    color: #8fc7ea;
-    font-weight: 500;
+.plats {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+.platicon {
+    width: 13px;
+    height: 13px;
+    display: block;
+    object-fit: contain;
 }
 
 /*//////////////////////////////////////////////////////////////////////*/

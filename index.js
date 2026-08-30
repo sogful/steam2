@@ -1,6 +1,6 @@
 import {
-    loadcatalog, loadkeys, loadgroupappids, 
-    loaddates, buildapps, searchapps, 
+    loadcatalog, loadkeys, loadgroupappids,
+    loaddates, loadplatforms, buildapps, searchapps,
     resolvablevisions, resolvechain} from "./src/catalog.js"
 import {
     loadmanifest, loadfileids, 
@@ -43,9 +43,9 @@ function getfileids(depot,chain,signal) {
 }
 
 async function boot() {
-    const [c,k,g,d,i] = await Promise.all([loadcatalog(),loadkeys(),loadgroupappids(),loaddates(),loadimages()])
+    const [c,k,g,d,pl,i] = await Promise.all([loadcatalog(),loadkeys(),loadgroupappids(),loaddates(),loadplatforms(),loadimages()])
     catalog = c; keys = k; dates = d; images = i
-    apps = buildapps(catalog,g)
+    apps = buildapps(catalog,g,pl)
     els.search.disabled = false
     renderlist("")
 }
@@ -81,27 +81,12 @@ function splitlabel(label) {
     return {main: parts[0] || label,rest: parts.slice(1)}
 }
 
-// platform from an explicit label marker like "(Mac)" - cheap, works without
-// loading anything, but only a handful of labels carry one
-function platformfromlabel(label) {
-    if (!label) return null
-    if (/\(mac\)/i.test(label)) return "Mac"
-    if (/\(linux\)/i.test(label)) return "Linux"
-    if (/\(windows\)/i.test(label)) return "Windows"
-    return null
-}
-
-// platform(s) inferred from the actual files in a loaded manifest - accurate,
-// and free once the file list is in hand
-function platformfromfiles(files) {
-    const set = new Set()
-    for (const f of files) {
-        const p = f.path.toLowerCase()
-        if (/\.(exe|dll|ocx)$/.test(p)) set.add("Windows")
-        else if (/\.dylib$/.test(p) || /\.app\//.test(p) || /contents\/macos\//.test(p)) set.add("Mac")
-        else if (/\.so($|\.)/.test(p)) set.add("Linux")
-    }
-    return [...set]
+const platicon = {W: "windows",M: "mac",L: "linux"}
+const platname = {W: "Windows",M: "Mac",L: "Linux"}
+function platformicons(platforms) {
+    if (!platforms || !platforms.length) return ""
+    return `<span class="plats">` + platforms.map(p =>
+        `<img class="platicon" src="assets/svgs/${platicon[p]}.svg" alt="${platname[p]}" title="${platname[p]}">`).join("") + `</span>`
 }
 
 /*//////////////////////////////////////////////////////////////////////*/
@@ -150,12 +135,11 @@ function makecard(app) {
     const meta = document.createElement("div")
     meta.className = "cardmeta"
     const date = latestdate(app.depots)
-    const plat = platformfromlabel(app.label)
     meta.innerHTML =
+        platformicons(app.platforms) +
         (app.appid != null ? `<span><b>App</b> ${app.appid}</span>` : "") +
         `<span>${app.depots.length === 1 ? "1 depot" : app.depots.length+" depots"}</span>` +
         (rest.length ? `<span>+${rest.length} title${rest.length > 1 ? "s" : ""}</span>` : "") +
-        (plat ? `<span class="platform">${plat}</span>` : "") +
         (date ? `<span>${date}</span>` : "")
     body.append(t,meta)
     card.appendChild(body)
@@ -282,7 +266,7 @@ function shownoversions(body) {
 /*//////////////////////////////////////////////////////////////////////*/
 
 async function loadversion(depot,version,body) {
-    body.innerHTML = `<p class="depotsummary">loading files...</p>`
+    body.innerHTML = `<p class="depotsummary">Loading files...</p>`
     try {
         const chain = resolvechain(catalog[depot],version)
         startprogress(`loading depot ${depot} v${version}`,true)
@@ -292,15 +276,13 @@ async function loadversion(depot,version,body) {
         const roundkeys = keys[depot] ? hexkeytoroundkeys(keys[depot]) : null
         const totalsize = manifest.files.reduce((a,f) => a+f.size,0)
         const d = dates[depot]?.[version]
-        const plats = platformfromfiles(manifest.files)
 
         body.innerHTML = ""
         const row = document.createElement("div")
         row.className = "depotsummary-row"
         const summary = document.createElement("div")
         summary.className = "depotsummary"
-        summary.innerHTML = `<b>${manifest.files.length}</b> files &middot; <b>${formatbytes(totalsize)}</b>${d ? " &middot; "+d : ""}` +
-            (plats.length ? ` &middot; ${plats.map(p => `<span class="platform">${p}</span>`).join(" ")}` : "")
+        summary.innerHTML = `<b>${manifest.files.length}</b> files &middot; <b>${formatbytes(totalsize)}</b>${d ? " &middot; "+d : ""}`
         const dlall = document.createElement("button")
         dlall.className = "btn"
         dlall.textContent = "Download .zip"
@@ -344,9 +326,6 @@ function rendertree(node,depot,chain,roundkeys,depth) {
         const details = document.createElement("details")
         details.className = "treefolder"
         const summary = document.createElement("summary")
-        // left (caret + name) grows; size + count sit in the same two trailing
-        // slots as a file row's size + download button, so the size column
-        // lines up between files and folders
         summary.innerHTML =
             `<span class="treeleft"><span class="treecaret">&#9654;</span>` +
             `<span class="treefoldername">${escapehtml(fname)}</span></span>` +

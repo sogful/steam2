@@ -2,6 +2,7 @@ let catalogpromise = null
 let keyspromise = null
 let groupappidspromise = null
 let datespromise = null
+let platformspromise = null
 
 /*//////////////////////////////////////////////////////////////////////*/
 
@@ -21,17 +22,24 @@ export function loadgroupappids() {
     if (!groupappidspromise) groupappidspromise = fetch("assets/static/group-appids.json").then(r => r.ok ? r.json() : {}).catch(() => ({}))
     return groupappidspromise
 }
+export function loadplatforms() {
+    if (!platformspromise) platformspromise = fetch("assets/static/depot-platforms.json").then(r => r.ok ? r.json() : {}).catch(() => ({}))
+    return platformspromise
+}
 
 /*//////////////////////////////////////////////////////////////////////*/
 
-export function buildapps(catalog,groupappids) {
+const platorder = ["W","M","L"]
+export function buildapps(catalog,groupappids,platforms) {
     const apps = {}
     for (const depotid of Object.keys(catalog)) {
         const label = catalog[depotid].label
         const key = label || `d:${depotid}`
-        if (!apps[key]) apps[key] = {depots: [], label: label || null, appid: label ? (groupappids[label] ?? null) : null}
+        if (!apps[key]) apps[key] = {depots: [], label: label || null, appid: label ? (groupappids[label] ?? null) : null, plats: new Set()}
         apps[key].depots.push(depotid)
+        for (const ch of platforms[depotid] || "") apps[key].plats.add(ch)
     }
+    for (const app of Object.values(apps)) app.platforms = platorder.filter(p => app.plats.has(p))
     return apps
 }
 
