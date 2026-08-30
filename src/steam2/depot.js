@@ -2,7 +2,7 @@ import {parsetlv, tlvget, parsecompressedblob, readblobkey} from "./blob.js"
 import {parsechecksumtable} from "./checksum.js"
 import {parsemanifest} from "./manifest.js"
 import {decodechunk} from "./decode.js"
-import {bloburl, daturl, fetchwhole, fetchrange} from "../fetcher.js"
+import {bloburl, daturl, fetchwhole, fetchrange, headsize} from "../fetcher.js"
 
 /*//////////////////////////////////////////////////////////////////////*/
 
@@ -22,8 +22,8 @@ async function decodefrombuffer(datbuf,fileinfo,roundkeys) {
     return out
 }
 
-async function loadblobtlv(base,depot,file) {
-    const bytes = await fetchwhole(bloburl(base,depot,file))
+async function loadblobtlv(base,depot,file,signal) {
+    const bytes = await fetchwhole(bloburl(base,depot,file),{signal})
     return parsetlv(bytes)
 }
 
@@ -54,10 +54,10 @@ async function maplimit(items,limit,fn) {
 
 /*//////////////////////////////////////////////////////////////////////*/
 
-export async function loadfileids(base,depot,chain,onprogress) {
+export async function loadfileids(base,depot,chain,onprogress,signal) {
     let done = 0
     const tlvs = await maplimit(chain,24,async (file) => {
-        const tlv = await loadblobtlv(base,depot,file)
+        const tlv = await loadblobtlv(base,depot,file,signal)
         onprogress?.(++done,chain.length)
         return {version: file.version,tlv}
     })
@@ -75,7 +75,7 @@ export async function loadfileids(base,depot,chain,onprogress) {
 
 /*//////////////////////////////////////////////////////////////////////*/
 
-export async function extractfile(base,depot,chain,fileinfo,roundkeys) {
+export async function extractfile(base,depot,chain,fileinfo,roundkeys,opts = {}) {
     const datfile = chain.find(f => f.version === fileinfo.version)
     if (!datfile) throw new Error(`No dat entry for version ${fileinfo.version}`)
     const url = daturl(base,depot,datfile)
@@ -85,7 +85,7 @@ export async function extractfile(base,depot,chain,fileinfo,roundkeys) {
     }
 
     const totalcompressed = fileinfo.blocks.reduce((a,b) => a+b.compressedsize,0)
-    const raw = totalcompressed > 0 ? await fetchrange(url,fileinfo.offset,totalcompressed) : new Uint8Array(0)
+    const raw = totalcompressed > 0 ? await fetchrange(url,fileinfo.offset,totalcompressed,opts) : new Uint8Array(0)
 
     const parts = []
     let cur = 0
@@ -105,20 +105,26 @@ export async function extractfile(base,depot,chain,fileinfo,roundkeys) {
 
 /*//////////////////////////////////////////////////////////////////////*/
 
-export async function extractall(base,depot,chain,fileids,manifest,roundkeys,onfile,onstatus) {
+export async function extractall(base,depot,chain,fileids,manifest,roundkeys,onfile,opts = {}) {
+    const {signal,ondownload} = opts
     const files = manifest.files.filter(f => {
         const info = fileids.get(f.fileid)
         return info && info.blocks.length > 0
     })
 
-    const neededversions = new Set()
-    for (const f of files) neededversions.add(fileids.get(f.fileid).version)
+    const neededversions = [...new Set(files.map(f => fileids.get(f.fileid).version))]
+    const needed = neededversions.map(v => ({version: v,url: daturl(base,depot,chain.find(c => c.version === v))}))
+
+    const sizes = await Promise.all(needed.map(n => headsize(n.url,signal).catch(() => 0)))
+    const totalbytes = sizes.reduce((a,b) => a+b,0)
 
     const dats = new Map()
-    for (const v of neededversions) {
-        const datfile = chain.find(c => c.version === v)
-        onstatus?.(`Downloading depot ${depot} (v${v})`)
-        dats.set(v,await fetchwhole(daturl(base,depot,datfile)))
+    let base0 = 0
+    for (const n of needed) {
+        const start = base0
+        const buf = await fetchwhole(n.url,{signal,onbytes: (rec) => ondownload?.(start+rec,totalbytes)})
+        dats.set(n.version,buf)
+        base0 = start + buf.length
     }
 
     let i = 0

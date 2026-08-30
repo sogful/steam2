@@ -30,12 +30,14 @@ let activecard = null
 /*//////////////////////////////////////////////////////////////////////*/
 
 const fileidcache = new Map()
-function getfileids(depot,chain) {
+function getfileids(depot,chain,signal) {
     const key = `${depot}:${chain[chain.length-1].version}`
     if (!fileidcache.has(key)) {
-        fileidcache.set(key,loadfileids(proxybase(),depot,chain,(done,total) => {
-            if (total > 1) updateprogress(done/total,`reading version chain ${done}/${total}`)
-        }))
+        const p = loadfileids(proxybase(),depot,chain,(done,total) => {
+            if (total > 1) updateprogress(done/total,`Reading version chain ${done}/${total}`)
+        },signal)
+        p.catch(() => fileidcache.delete(key))
+        fileidcache.set(key,p)
     }
     return fileidcache.get(key)
 }
@@ -73,6 +75,12 @@ function latestdate(depots) {
     return best
 }
 
+function splitlabel(label) {
+    if (!label) return {main: null,rest: []}
+    const parts = label.split(" / ").map(s => s.trim()).filter(Boolean)
+    return {main: parts[0] || label,rest: parts.slice(1)}
+}
+
 /*//////////////////////////////////////////////////////////////////////*/
 
 function renderlist(query) {
@@ -86,7 +94,8 @@ function renderlist(query) {
 function makecard(app) {
     const card = document.createElement("div")
     card.className = "card"
-    const title = app.label || `depot ${app.depots[0]}`
+    const {main,rest} = splitlabel(app.label)
+    const title = main || `depot ${app.depots[0]}`
 
     const herosrc = herourl(app.appid)
     if (herosrc) {
@@ -121,6 +130,7 @@ function makecard(app) {
     meta.innerHTML =
         (app.appid != null ? `<span><b>App</b> ${app.appid}</span>` : "") +
         `<span>${app.depots.length === 1 ? "1 depot" : app.depots.length+" depots"}</span>` +
+        (rest.length ? `<span>+${rest.length} title${rest.length > 1 ? "s" : ""}</span>` : "") +
         (date ? `<span>${date}</span>` : "")
     body.append(t,meta)
     card.appendChild(body)
@@ -142,7 +152,8 @@ function openapp(app) {
     els.empty.hidden = true
     els.content.hidden = false
     els.content.innerHTML = ""
-    const title = app.label || `depot ${app.depots[0]}`
+    const {main,rest} = splitlabel(app.label)
+    const title = main || `depot ${app.depots[0]}`
 
     const hero = document.createElement("div")
     hero.className = "detailhero"
@@ -160,14 +171,30 @@ function openapp(app) {
     h.className = "detailtitle"
     h.textContent = title
     head.appendChild(h)
+
+    if (rest.length) {
+        const subs = document.createElement("div")
+        subs.className = "detailsubtitles"
+        for (const name of rest) {
+            const s = document.createElement("span")
+            s.textContent = name
+            subs.appendChild(s)
+        }
+        head.appendChild(subs)
+    }
+
+    const links = document.createElement("div")
+    links.className = "detaillinks"
     if (app.appid != null) {
-        const links = document.createElement("div")
-        links.className = "detaillinks"
         links.innerHTML =
             `<a class="detaillink" href="https://store.steampowered.com/app/${app.appid}" target="_blank" rel="noopener">Open on web</a>` +
-            `<a class="detaillink" href="steam://store/${app.appid}">Open in app</a>`
-        head.appendChild(links)
+            `<a class="detaillink" href="steam://store/${app.appid}">Open in client</a>`
+    } else {
+        links.innerHTML =
+            `<span class="detaillink disabled">Open on web</span>` +
+            `<span class="detaillink disabled">Open in client</span>`
     }
+    head.appendChild(links)
     els.content.appendChild(head)
 
     const detail = document.createElement("div")
@@ -289,7 +316,6 @@ function rendertree(node,depot,chain,roundkeys,depth) {
         const child = node.folders.get(fname)
         const details = document.createElement("details")
         details.className = "treefolder"
-        if (depth === 0 && node.folders.size <= 3) details.open = true
         const summary = document.createElement("summary")
         summary.innerHTML =
             `<span class="treecaret">&#9654;</span>` +
@@ -327,31 +353,45 @@ function rendertree(node,depot,chain,roundkeys,depth) {
 
 /*//////////////////////////////////////////////////////////////////////*/
 
+let activeabort = null
+let cancelflag = false
+
+function iscancel(err) {
+    return err instanceof CancelError || err?.name === "AbortError"
+}
+
 async function downloadfile(depot,chain,f,roundkeys,btn) {
     btn.disabled = true
+    cancelflag = false
+    activeabort = new AbortController()
+    const name = f.path.split("/").pop()
     try {
-        startprogress(`Extracting ${f.path.split("/").pop()}`,true)
-        const fileids = await getfileids(depot,chain)
+        startprogress(`Extracting ${name}`,true)
+        const fileids = await getfileids(depot,chain,activeabort.signal)
         const info = fileids.get(f.fileid)
         if (!info) throw new Error("File ID not in checksum table")
-        const bytes = await extractfile(proxybase(),depot,chain,info,roundkeys)
+        const bytes = await extractfile(proxybase(),depot,chain,info,roundkeys,{
+            signal: activeabort.signal,
+            onbytes: (rec,total) => total && setprogress(rec/total,`Downloading ${name}`,`${formatbytes(rec)} / ${formatbytes(total)}`),
+        })
         endprogress()
-        savefile(new Blob([bytes]),f.path.split("/").pop())
+        savefile(new Blob([bytes]),name)
     } catch (err) {
-        showprogresserror(err.message)
+        if (iscancel(err)) endprogress()
+        else showprogresserror(err.message)
     } finally {
+        activeabort = null
         btn.disabled = false
     }
 }
 
-let cancelflag = false
-
 async function downloadall(depot,chain,manifest,roundkeys,btn) {
     btn.disabled = true
     cancelflag = false
+    activeabort = new AbortController()
     try {
         startprogress(`Preparing depot ${depot}`,true)
-        const fileids = await getfileids(depot,chain)
+        const fileids = await getfileids(depot,chain,activeabort.signal)
 
         const zip = createzip()
         const versiondate = dates[depot]?.[chain[chain.length-1].version]
@@ -363,15 +403,19 @@ async function downloadall(depot,chain,manifest,roundkeys,btn) {
                 await zip.add(path,bytes,zipdate)
                 setprogress(i/n,`Zipping ${i}/${n}`,path)
             },
-            s => updateprogresslabel(s))
+            {
+                signal: activeabort.signal,
+                ondownload: (rec,total) => total && setprogress(rec/total,"Downloading data",`${formatbytes(rec)} / ${formatbytes(total)}`),
+            })
 
         setprogress(1,"Finalizing zip...","")
         savefile(zip.finish(),`depot_${depot}_v${chain[chain.length-1].version}.zip`)
         endprogress()
     } catch (err) {
-        if (err instanceof CancelError) endprogress()
+        if (iscancel(err)) endprogress()
         else showprogresserror(err.message)
     } finally {
+        activeabort = null
         btn.disabled = false
     }
 }
@@ -409,7 +453,11 @@ function showprogresserror(msg) {
     els.progressSub.textContent = ""
     setTimeout(() => endprogress(),4000)
 }
-els.progressCancel.addEventListener("click",() => {cancelflag = true; updateprogresslabel("Cancelling...")})
+els.progressCancel.addEventListener("click",() => {
+    cancelflag = true
+    if (activeabort) activeabort.abort()
+    updateprogresslabel("Cancelling...")
+})
 
 /*//////////////////////////////////////////////////////////////////////*/
 

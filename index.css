@@ -123,8 +123,10 @@ main {
 
 .list-loading {
     grid-column: 1 / -1;
-    padding: 80px 20px;
-    text-align: center;
+    min-height: 78vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
     color: #56707f;
     font-weight: 300;
     font-size: 1.1em;
@@ -153,7 +155,8 @@ main {
     pointer-events: none;
 }
 
-.card:hover::after {border-color: #67c1f5}
+.card {transition: background 0.12s}
+.card:hover {background: #223549}
 .card.active::after {border-color: #67c1f5}
 .card.active {box-shadow: 0 0 10px rgba(103,193,245,0.35)}
 
@@ -256,7 +259,7 @@ main {
 }
 
 .detailhead {
-    padding: 0 16px 10px;
+    padding: 0 14px 0;
     margin-top: -42px;
     position: relative;
     z-index: 1;
@@ -286,6 +289,27 @@ main {
     text-decoration: none;
 }
 .detaillink:hover {background: linear-gradient(90deg,#3a6a8c 0%,#2a4d66 100%); color: #ffffff}
+.detaillink.disabled {
+    color: #5a6a76;
+    opacity: 0.5;
+    pointer-events: none;
+}
+
+.detailsubtitles {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    margin: -1px 0 8px;
+}
+.detailsubtitles span {
+    font-size: 0.78em;
+    font-weight: 300;
+    color: #8f98a0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
 .depotdetail {padding: 10px 14px 14px}
 
 select, button {font: inherit}
