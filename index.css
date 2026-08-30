@@ -310,20 +310,24 @@ main {
     text-decoration: none;
 }
 .detaillink:hover {background: linear-gradient(90deg,#3a6a8c 0%,#2a4d66 100%); color: #ffffff}
-
 .detailsubtitles {
-    display: flex;
-    flex-direction: column;
-    gap: 1px;
+    height: 15px;
     margin: -1px 0 8px;
+    overflow: hidden;
+    white-space: nowrap;
 }
-.detailsubtitles span {
+.detailsubtitles .sub-inner {
+    display: inline-block;
     font-size: 0.78em;
     font-weight: 300;
     color: #8f98a0;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+}
+.detailsubtitles.marquee .sub-inner {
+    animation: submarquee var(--dur,12s) ease-in-out infinite alternate;
+}
+@keyframes submarquee {
+    0%, 12% {transform: translateX(0)}
+    88%, 100% {transform: translateX(calc(-1 * var(--over,0px)))}
 }
 
 .depotdetail {

@@ -201,16 +201,26 @@ function openapp(app,initial) {
     h.textContent = title
     head.appendChild(h)
 
+    const subs = document.createElement("div")
+    subs.className = "detailsubtitles"
     if (rest.length) {
-        const subs = document.createElement("div")
-        subs.className = "detailsubtitles"
-        for (const name of rest) {
-            const s = document.createElement("span")
-            s.textContent = name
-            subs.appendChild(s)
-        }
-        head.appendChild(subs)
+        const CAP = 30 // max titles
+        let text = rest.slice(0,CAP).join("   ·   ")
+        if (rest.length > CAP) text += `   +${rest.length-CAP} more`
+        const inner = document.createElement("span")
+        inner.className = "sub-inner"
+        inner.textContent = text
+        subs.appendChild(inner)
+        requestAnimationFrame(() => {
+            const over = inner.scrollWidth - subs.clientWidth
+            if (over > 2) {
+                inner.style.setProperty("--over",over+"px")
+                inner.style.setProperty("--dur",Math.min(45,Math.max(6,over/45))+"s")
+                subs.classList.add("marquee")
+            }
+        })
     }
+    head.appendChild(subs)
 
     const links = document.createElement("div")
     links.className = "detaillinks"
@@ -478,19 +488,27 @@ async function zipfiles(depot,chain,files,roundkeys,filename,btn,striplen) {
         const zip = createzip(writer)
         const versiondate = dates[depot]?.[chain[chain.length-1].version]
         const zipdate = versiondate ? new Date(versiondate+"T00:00:00Z") : new Date()
-
+        const name = filename.replace(/\.zip$/,"")
+        
+        let rec = 0, total = 0, done = 0, nfiles = files.length
+        const render = () => {
+            const frac = total ? Math.min(rec/total,1) : 0
+            const label = (total && rec >= total) ? `Zipping ${name}` : `Downloading ${name}`
+            const sub = `${formatbytes(rec)}${total ? " / "+formatbytes(total) : ""} · ${done}/${nfiles} files`
+            setprogress(frac,label,sub)
+        }
         await extractfiles(proxybase(),depot,chain,fileids,files,roundkeys,
             async (i,n,path,bytes) => {
                 if (cancelflag) throw new CancelError()
                 await zip.add(path.slice(striplen),bytes,zipdate)
-                setprogress(i/n,`Zipping ${i}/${n}`,path)
+                done = i; nfiles = n; render()
             },
             {
                 signal: activeabort.signal,
-                ondownload: (rec,total) => total && setprogress(rec/total,"Downloading data",`${formatbytes(rec)} / ${formatbytes(total)}`),
+                ondownload: (r,t) => { rec = r; total = t; render() },
             })
 
-        setprogress(1,"Finalizing zip...","")
+        setprogress(1,`Finalizing ${name}`,"")
         const blob = await zip.finish()
         if (stream) await stream.close()
         else savefile(blob,filename)
