@@ -21,11 +21,14 @@ const els = {
     progressFill: document.querySelector(".progressfill"),
     progressSub: document.querySelector(".progresssub"),
     progressCancel: document.querySelector(".progresscancel"),
+    artcheck: document.querySelector(".arttoggle-check"),
+    back: document.querySelector(".sidebarback"),
 }
 
 let catalog = null, keys = null,
     images = null, apps = null, dates = null, community = null
 let activecard = null
+let showart = localStorage.getItem("showart") === "1"
 
 /*//////////////////////////////////////////////////////////////////////*/
 
@@ -153,7 +156,7 @@ function makecard(app) {
     const {main,rest} = splitlabel(app.label)
     const title = main || `depot ${app.depots[0]}`
 
-    const herosrc = cardbgurl(app.appid)
+    const herosrc = showart ? cardbgurl(app.appid) : null
     if (herosrc) {
         const hero = document.createElement("img")
         hero.className = "cardhero"
@@ -168,7 +171,7 @@ function makecard(app) {
         card.appendChild(hero)
     }
 
-    const capsrc = capsuleurl(app.appid)
+    const capsrc = showart ? capsuleurl(app.appid) : null
     if (capsrc) {
         const cap = document.createElement("img")
         cap.className = "cardcap"
@@ -176,7 +179,7 @@ function makecard(app) {
         cap.decoding = "async"
         cap.src = capsrc
         card.appendChild(cap)
-    } else {
+    } else if (showart) {
         const fb = document.createElement("div")
         fb.className = "cardcap-fallback"
         card.appendChild(fb)
@@ -210,12 +213,22 @@ function makecard(app) {
 
 els.search.addEventListener("input",() => renderlist(els.search.value))
 
+els.artcheck.checked = showart
+els.artcheck.addEventListener("change",() => {
+    showart = els.artcheck.checked
+    localStorage.setItem("showart",showart ? "1" : "0")
+    renderlist(els.search.value)
+})
+
+els.back.addEventListener("click",() => document.body.classList.remove("mobiledetail"))
+
 /*//////////////////////////////////////////////////////////////////////*/
 
 function openapp(app,initial) {
     els.empty.hidden = true
     els.content.hidden = false
     els.content.innerHTML = ""
+    document.body.classList.add("mobiledetail")
     const {main,rest} = splitlabel(app.label)
     const title = main || `depot ${app.depots[0]}`
 
