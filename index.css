@@ -99,6 +99,46 @@ body {
 }
 .search-input:disabled {opacity: 0.6}
 
+.arttoggle {
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: #8f98a0;
+    font-size: 0.85em;
+    cursor: pointer;
+    user-select: none;
+}
+.arttoggle input {
+    -webkit-appearance: none;
+    appearance: none;
+    margin: 0; position: relative;
+    width: 16px; height: 16px;
+    background: linear-gradient(180deg,#0c1620 0%,#12222e 100%);
+    border: 1px solid #000000;
+    border-radius: 2px;
+    cursor: pointer;
+}
+.arttoggle input:hover {border-color: #67c1f5}
+.arttoggle input:checked {
+    background: linear-gradient(180deg,#67c1f5 0%,#417fb0 100%);
+    border-color: #000000;
+}
+.arttoggle input:checked::after {
+    content: "";
+    position: absolute;
+    left: 5px; top: 1px;
+    width: 4px; height: 9px;
+    border: solid #0c1620;
+    border-width: 0 2px 2px 0;
+    transform: rotate(45deg);
+}
+.arttoggle input:focus-visible {
+    outline: none;
+    box-shadow: 0 0 5px rgba(103,193,245,0.6);
+}
+.arttoggle:hover {color: #c6d4df}
+
 /*//////////////////////////////////////////////////////////////////////*/
 
 main {
@@ -238,6 +278,20 @@ main {
     background: #16202d;
     border-left: 1px solid #000000;
 }
+
+.sidebarback {
+    display: none;
+    flex-shrink: 0;
+    padding: 10px 14px;
+    background: #12191f;
+    border: none;
+    border-bottom: 1px solid #000000;
+    color: #c6d4df;
+    font-size: 0.9em;
+    text-align: left;
+    cursor: pointer;
+}
+.sidebarback:hover {background: #1a2430}
 
 .sidebarscroll {
     flex: 1; min-height: 0;
@@ -597,4 +651,27 @@ select, button {font: inherit}
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+}
+
+/*//////////////////////////////////////////////////////////////////////*/
+
+@media (max-width: 720px) {
+    .topbar {
+        gap: 10px; padding: 10px 12px;
+        flex-wrap: wrap;
+    }
+    .depotlist {
+        grid-template-columns: 1fr;
+        padding: 12px;
+    }
+    .sidebar {
+        position: fixed;
+        inset: 0; z-index: 20;
+        width: auto;
+        border-left: none;
+        transform: translateX(100%);
+        transition: transform 0.2s ease;
+    }
+    body.mobiledetail .sidebar {transform: translateX(0)}
+    .sidebarback {display: block}
 }
