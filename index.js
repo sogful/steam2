@@ -23,12 +23,14 @@ const els = {
     progressCancel: document.querySelector(".progresscancel"),
     artcheck: document.querySelector(".arttoggle-check"),
     back: document.querySelector(".sidebarback"),
+    filtertabs: document.querySelectorAll(".filtertab"),
 }
 
 let catalog = null, keys = null,
     images = null, apps = null, dates = null, community = null
 let activecard = null
 let showart = localStorage.getItem("showart") === "1"
+let activetab = localStorage.getItem("filtertab") || "normal"
 
 /*//////////////////////////////////////////////////////////////////////*/
 
@@ -122,7 +124,7 @@ const BATCH = 120
 let listresults = [], listshown = 0, listio = null
 
 function renderlist(query) {
-    listresults = searchapps(apps,query)
+    listresults = searchapps(apps,query,activetab)
     listshown = 0
     els.list.innerHTML = ""
     if (listio) { listio.disconnect(); listio = null }
@@ -221,6 +223,17 @@ els.artcheck.addEventListener("change",() => {
 })
 
 els.back.addEventListener("click",() => document.body.classList.remove("mobiledetail"))
+
+for (const t of els.filtertabs) {
+    t.classList.toggle("active",t.dataset.tag === activetab)
+    t.addEventListener("click",() => {
+        if (t.dataset.tag === activetab) return
+        activetab = t.dataset.tag
+        localStorage.setItem("filtertab",activetab)
+        for (const o of els.filtertabs) o.classList.toggle("active",o === t)
+        renderlist(els.search.value)
+    })
+}
 
 /*//////////////////////////////////////////////////////////////////////*/
 

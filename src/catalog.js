@@ -44,15 +44,30 @@ export function buildapps(catalog,groupappids,platforms) {
         apps[key].depots.push(depotid)
         for (const ch of platforms[depotid] || "") apps[key].plats.add(ch)
     }
-    for (const app of Object.values(apps)) app.platforms = platorder.filter(p => app.plats.has(p))
+    for (const app of Object.values(apps)) {
+        app.platforms = platorder.filter(p => app.plats.has(p))
+        app.tag = classifyapp(app)
+    }
     return apps
 }
 
-export function searchapps(apps,query) {
+const betare = /\b(beta|alpha)\b/i
+const trailerre = /trailer|teaser|gameplay movie|webisode|tv spot|commercial|screensaver/i
+
+export function classifyapp(app) {
+    if (!app.label) return "other"
+    if (betare.test(app.label)) return "beta"
+    if (trailerre.test(app.label)) return "trailer"
+    if (app.appid == null) return "private"
+    return null
+}
+
+export function searchapps(apps,query,tab) {
     const q = query.trim().toLowerCase()
     const results = []
     for (const key of Object.keys(apps)) {
         const app = apps[key]
+        if (tab === "normal" ? app.tag : app.tag !== tab) continue
         const label = app.label || ""
         if (!q || app.depots.includes(q) || (app.appid != null && String(app.appid) === q) || label.toLowerCase().includes(q)) {
             results.push({key,...app})

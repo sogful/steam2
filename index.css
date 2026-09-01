@@ -119,7 +119,6 @@ body {
     border-radius: 2px;
     cursor: pointer;
 }
-.arttoggle input:hover {border-color: #67c1f5}
 .arttoggle input:checked {
     background: linear-gradient(180deg,#67c1f5 0%,#417fb0 100%);
     border-color: #000000;
@@ -138,6 +137,34 @@ body {
     box-shadow: 0 0 5px rgba(103,193,245,0.6);
 }
 .arttoggle:hover {color: #c6d4df}
+
+/*//////////////////////////////////////////////////////////////////////*/
+
+.filterbar {
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    gap: 6px; padding: 8px 16px;
+    background: #12171f;
+    border-bottom: 1px solid #000000;
+}
+
+.filtertab {
+    padding: 6px 12px;
+    background: transparent;
+    color: #8f98a0;
+    border: 1px solid transparent;
+    border-radius: 3px;
+    font: inherit;
+    font-size: 0.85em;
+    cursor: pointer;
+}
+.filtertab:hover {color: #c6d4df; background: #1a2332}
+.filtertab.active {
+    color: #ffffff;
+    background: linear-gradient(180deg,#67c1f5 0%,#417fb0 100%);
+}
+.filtertab.active:hover {color: #ffffff; background: linear-gradient(180deg,#67c1f5 0%,#417fb0 100%)}
 
 /*//////////////////////////////////////////////////////////////////////*/
 
@@ -658,6 +685,10 @@ select, button {font: inherit}
 @media (max-width: 720px) {
     .topbar {
         gap: 10px; padding: 10px 12px;
+        flex-wrap: wrap;
+    }
+    .filterbar {
+        gap: 4px 6px; padding: 8px 12px;
         flex-wrap: wrap;
     }
     .depotlist {
