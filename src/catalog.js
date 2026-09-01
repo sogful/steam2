@@ -51,13 +51,22 @@ export function buildapps(catalog,groupappids,platforms) {
     return apps
 }
 
-const betare = /\b(beta|alpha)\b/i
-const trailerre = /trailer|teaser|gameplay movie|webisode|tv spot|commercial|screensaver/i
+export function splitlabel(label) {
+    if (!label) return {main: null,rest: []}
+    const parts = label.split(" / ").map(s => s.trim()).filter(Boolean)
+    return {main: parts[0] || label,rest: parts.slice(1)}
+}
+
+const betare = /\bbeta\b/i
+const alphare = /\balpha\b/i
+const trailerre = /trailer|teaser|gameplay movie|webisode|tv spot|commercial|screensaver|\btutorial\b|\btraining\b|soundtrack|art\s?book|\beguide\b|bonus content/i
 
 export function classifyapp(app) {
     if (!app.label) return "other"
-    if (betare.test(app.label)) return "beta"
-    if (trailerre.test(app.label)) return "trailer"
+    const main = splitlabel(app.label).main
+    if (betare.test(main)) return "beta"
+    if (trailerre.test(main)) return "trailer"
+    if (app.appid == null && alphare.test(main)) return "beta"
     if (app.appid == null) return "private"
     return null
 }

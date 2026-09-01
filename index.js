@@ -1,6 +1,6 @@
 import {
     loadcatalog, loadkeys, loadgroupappids,
-    loaddates, loadplatforms, loadcommunity, buildapps, searchapps,
+    loaddates, loadplatforms, loadcommunity, buildapps, searchapps, splitlabel,
     resolvablevisions, resolvechain, isreset, blobrevisions} from "./src/catalog.js"
 import {
     loadmanifest, loadfileids, resolvechainsmart,
@@ -102,12 +102,6 @@ function latestdate(depots) {
         for (const v in vers) if (!best || vers[v] > best) best = vers[v]
     }
     return best
-}
-
-function splitlabel(label) {
-    if (!label) return {main: null,rest: []}
-    const parts = label.split(" / ").map(s => s.trim()).filter(Boolean)
-    return {main: parts[0] || label,rest: parts.slice(1)}
 }
 
 const platicon = {W: "windows",M: "mac",L: "linux"}
