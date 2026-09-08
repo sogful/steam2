@@ -6,7 +6,7 @@ it decodes blob/dat files directly in your browser, so it might be a bit slow..
 some code and data ported from the [extractor](https://de.steam2.download/extractor/) and [steam2-winfsp](https://github.com/)
 
 ### data
-see /assets/staic!
+see /assets/static!
 
 - `depot-catalog.json` - every archived blob/dat
 - `depot-keys.json` - depot aes keys (steam2-winfsp)
