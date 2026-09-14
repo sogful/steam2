@@ -12,6 +12,8 @@ const proxybaseurl = "https://steam2cors.coolsite.cv"
 function proxybase() { return proxybaseurl }
 
 const els = {
+    hiatusnotice: document.querySelector(".itsover"),
+    hiatusdismiss: document.querySelector(".itsover-dismiss"),
     search: document.querySelector(".search-input"),
     list: document.querySelector(".depotlist"),
     empty: document.querySelector(".sidebarempty"),
@@ -31,6 +33,13 @@ let catalog = null, keys = null,
 let activecard = null
 let showart = localStorage.getItem("showart") === "1"
 let activetab = localStorage.getItem("filtertab") || "normal"
+
+function dismisshiatusnotice() {
+    els.hiatusnotice.hidden = true
+}
+
+els.hiatusdismiss.addEventListener("click",dismisshiatusnotice)
+els.hiatusdismiss.focus()
 
 /*//////////////////////////////////////////////////////////////////////*/
 

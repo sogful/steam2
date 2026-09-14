@@ -66,6 +66,42 @@ body {
 
 /*//////////////////////////////////////////////////////////////////////*/
 
+.itsover {
+    position: fixed;
+    z-index: 10;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    background: rgba(7,12,18,0.78);
+}
+
+.itsover-card {
+    width: min(440px,100%);
+    padding: 30px;
+    background: #17232f;
+    border: 1px solid #426b86;
+    border-radius: 4px;
+    box-shadow: 0 18px 50px rgba(0,0,0,0.55);
+}
+
+.itsover h1 {margin: 0; color: #ffffff; font-size: 1.45em}
+.itsover p:not(.itsover-kicker) {margin: 14px 0 22px; color: #c6d4df; line-height: 1.5}
+
+.itsover-dismiss {
+    padding: 9px 16px;
+    background: linear-gradient(180deg,#67c1f5 0%,#417fb0 100%);
+    color: #ffffff;
+    border: 0;
+    border-radius: 2px;
+    font: inherit;
+    font-weight: 500;
+    cursor: pointer;
+}
+.itsover-dismiss:hover {background: linear-gradient(180deg,#7acbf7 0%,#4d90c4 100%)}
+.itsover-dismiss:focus-visible {outline: 2px solid #ffffff; outline-offset: 3px}
+
+/*//////////////////////////////////////////////////////////////////////*/
+
 .topbar {
     flex-shrink: 0;
     display: flex;
@@ -190,19 +226,16 @@ main {
 .list-loading {
     grid-column: 1 / -1;
     min-height: 78vh;
-    display: flex;
-    align-items: center;
+    display: flex; align-items: center;
     justify-content: center;
     color: #56707f;
-    font-weight: 300;
-    font-size: 1.1em;
+    font-weight: 300; font-size: 1.1em;
 }
 
 /*//////////////////////////////////////////////////////////////////////*/
 
 .card {
-    position: relative;
-    display: flex;
+    position: relative; display: flex;
     height: 48px;
     background: #16202d;
     border: 1px solid #000000;
